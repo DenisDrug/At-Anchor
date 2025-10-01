@@ -1,0 +1,19 @@
+
+<ArchiveScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+
+        MDTopAppBar:
+            title: 'Архив'
+            elevation: 10
+            right_action_items: [['calendar', lambda x: root.open_calendar()]]
+
+        MDScrollView:
+            MDLabel:
+                id: note_label
+                text: 'Выберите дату'
+                padding: dp(16), dp(16)
+                halign: 'left'
+                valign: 'top'
+                size_hint_y: None
+                height: self.texture_size[1]

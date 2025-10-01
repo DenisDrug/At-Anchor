@@ -1,0 +1,20 @@
+
+<FishCalendarScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+
+        MDTopAppBar:
+            title: 'Календарь рыбака'
+            elevation: 10
+
+        MDScrollView:
+            MDList:
+                id: list
+
+        MDLabel:
+            id: info
+            text: ''
+            halign: 'center'
+            padding: dp(10), dp(10)
+            size_hint_y: None
+            height: self.texture_size[1] if self.texture_size else dp(0)

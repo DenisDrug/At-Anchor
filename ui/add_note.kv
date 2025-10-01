@@ -1,0 +1,75 @@
+
+#:kivy 2.3.0
+
+<AddNoteScreen>:
+    loc_input:  loc
+    date_input: dt
+    time_input: tm
+    tackle_input: tack
+    bait_input:  bt
+    ground_input: gr
+    descr_input: ds
+
+    MDBoxLayout:
+        orientation: 'vertical'
+
+        MDTopAppBar:
+            title: 'Новая заметка'
+            elevation: 10
+            left_action_items: [['arrow-left', lambda x: setattr(app.root, 'current', 'archive')]]
+
+        MDScrollView:
+            MDGridLayout:
+                cols: 1
+                adaptive_height: True
+                padding: dp(16)
+                spacing: dp(12)
+
+                MDTextField:
+                    id: loc
+                    hint_text: 'Локация'
+
+                MDTextField:
+                    id: dt
+                    hint_text: 'Дата YYYY-MM-DD'
+
+                MDTextField:
+                    id: tm
+                    hint_text: 'Время HH:MM'
+
+                MDTextField:
+                    id: tack
+                    hint_text: 'Снасть'
+
+                MDTextField:
+                    id: bt
+                    hint_text: 'Наживка'
+
+                MDTextField:
+                    id: gr
+                    hint_text: 'Прикормка'
+
+                MDTextField:
+                    id: ds
+                    hint_text: 'Описание'
+                    multiline: True
+                    max_height: '120dp'
+
+                MDSeparator:
+
+                MDRaisedButton:
+                    text: 'Фото'
+                    on_release: root.take_photo()
+
+                MDRaisedButton:
+                    text: 'Видео'
+                    on_release: root.choose_video()
+
+                MDRaisedButton:
+                    text: 'Погода'
+                    on_release: root.grab_weather()
+
+                MDRaisedButton:
+                    text: 'Сохранить'
+                    md_bg_color: app.theme_cls.primary_color
+                    on_release: root.save()
