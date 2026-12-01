@@ -77,6 +77,22 @@
                     text: 'Сохранить сервер'
                     on_release: root.save_server()
 
+                MDBoxLayout:
+                    orientation: 'horizontal'
+                    adaptive_height: True
+                    spacing: dp(8)
+
+                    MDLabel:
+                        text: 'Автосинхронизация после сохранения'
+                        size_hint_x: 1
+                        height: self.texture_size[1]
+                        valign: 'center'
+
+                    MDCheckbox:
+                        id: auto_sync
+                        size_hint_x: None
+                        on_active: root.toggle_auto_sync(self.active)
+
                 MDRaisedButton:
                     text: 'Синхронизировать'
                     on_release: root.sync_now()

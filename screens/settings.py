@@ -1,23 +1,33 @@
-import threading
-
-from kivy.clock import Clock
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 
 from utils.db import note_count, pending_notes
-from utils.preferences import backend_token, backend_url, save_backend
-from utils.sync import sync_notes
+from utils.preferences import (
+    auto_sync_enabled,
+    backend_token,
+    backend_url,
+    save_auto_sync,
+    save_backend,
+)
+from utils.sync_runner import sync_async
 from utils.weather_api import api_key_source, clear_api_key, save_api_key
 
 
 class SettingsScreen(Screen):
     """Настройки: ключ OpenWeatherMap и подключение к backend."""
 
-    _syncing = False
+    _updating_auto_sync = False
 
     def on_pre_enter(self, *args):
         self.ids.server_input.text = backend_url()
         self.ids.token_input.text = backend_token()
+        # Программная установка чекбокса не должна сохранять настройку
+        # и показывать toast — это делает только действие пользователя.
+        self._updating_auto_sync = True
+        try:
+            self.ids.auto_sync.active = auto_sync_enabled()
+        finally:
+            self._updating_auto_sync = False
         self._refresh_status()
 
     def _refresh_status(self):
@@ -82,30 +92,26 @@ class SettingsScreen(Screen):
         self._refresh_status()
         toast("Настройки сервера сохранены" if url else "Сервер отключён")
 
+    def toggle_auto_sync(self, active):
+        if self._updating_auto_sync:
+            return
+        save_auto_sync(bool(active))
+        toast("Автосинхронизация включена" if active else "Автосинхронизация выключена")
+
     def sync_now(self):
-        if self._syncing:
+        if not backend_url():
+            toast("Сначала задайте адрес сервера")
+            return
+        if not sync_async(callback=self._sync_finished):
             toast("Синхронизация уже идёт")
             return
-
-        self._syncing = True
         self.ids.sync_status.text = "Синхронизация…"
-        threading.Thread(target=self._sync_worker, daemon=True).start()
-
-    def _sync_worker(self):
-        try:
-            result = sync_notes()
-        except Exception as exc:  # сеть, БД, ответ сервера
-            message = f"Ошибка синхронизации: {exc}"
-            Clock.schedule_once(lambda dt: self._sync_finished(message, None))
-            return
-
-        Clock.schedule_once(lambda dt: self._sync_finished(None, result))
 
     def _sync_finished(self, error, result):
-        self._syncing = False
         if error:
-            self.ids.sync_status.text = error
-            toast(error)
+            message = f"Ошибка синхронизации: {error}"
+            self.ids.sync_status.text = message
+            toast(message)
             return
 
         text = f"Отправлено: {result['pushed']}, всего на сервере: {result['pulled']}"

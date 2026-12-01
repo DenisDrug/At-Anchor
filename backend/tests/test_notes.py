@@ -19,6 +19,9 @@ def test_create_and_read_note(client: TestClient, note_payload: dict) -> None:
     fetched = client.get(f"/api/v1/notes/{note_payload['client_id']}")
     assert fetched.status_code == 200
     assert fetched.json()["location"] == "Озеро Сенеж"
+    assert fetched.json()["fish"] == "Щука"
+    assert fetched.json()["fish_count"] == 2
+    assert fetched.json()["weight_kg"] == 3.75
 
     by_date = client.get("/api/v1/notes", params={"date": "2026-12-01"})
     assert by_date.status_code == 200
@@ -36,6 +39,17 @@ def test_invalid_date_is_rejected(client: TestClient, note_payload: dict) -> Non
     note_payload["date"] = "01.12.2026"
     response = client.post("/api/v1/notes", json=note_payload)
     assert response.status_code == 422
+
+
+def test_invalid_catch_values_are_rejected(
+    client: TestClient, note_payload: dict
+) -> None:
+    note_payload["fish_count"] = -1
+    assert client.post("/api/v1/notes", json=note_payload).status_code == 422
+
+    note_payload["fish_count"] = 1
+    note_payload["weight_kg"] = -0.5
+    assert client.post("/api/v1/notes", json=note_payload).status_code == 422
 
 
 def test_upsert_by_client_id_is_idempotent(client: TestClient, note_payload: dict) -> None:

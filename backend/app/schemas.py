@@ -14,6 +14,9 @@ class NoteIn(BaseModel):
     bait: str = ""
     groundbait: str = ""
     description: str = ""
+    fish: str = Field(default="", max_length=200)
+    fish_count: int = Field(default=0, ge=0, le=9999)
+    weight_kg: float = Field(default=0.0, ge=0, le=100_000)
     photo: str = ""
     video: str = ""
     weather: dict[str, Any] | None = None

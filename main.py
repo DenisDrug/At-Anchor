@@ -5,6 +5,7 @@ from kivy.lang import Builder
 from kivymd.app import MDApp
 from kivymd.uix.boxlayout import MDBoxLayout  # noqa: F401 (регистрация)
 from kivymd.uix.navigationdrawer import MDNavigationLayout  # noqa: F401
+from kivymd.uix.selectioncontrol import MDCheckbox  # noqa: F401 (регистрация)
 from kivymd.uix.toolbar import MDTopAppBar  # noqa: F401 (регистрация)
 
 from utils.db import init_db

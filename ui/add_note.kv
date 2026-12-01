@@ -49,6 +49,28 @@
 
                 MDSeparator:
 
+                MDLabel:
+                    text: 'Улов'
+                    font_style: 'Subtitle1'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDTextField:
+                    id: fish
+                    hint_text: 'Рыба'
+
+                MDTextField:
+                    id: fish_count
+                    hint_text: 'Количество, шт.'
+                    input_filter: 'int'
+
+                MDTextField:
+                    id: weight
+                    hint_text: 'Вес, кг (например, 3.75)'
+                    input_filter: 'float'
+
+                MDSeparator:
+
                 MDRaisedButton:
                     text: 'Фото'
                     on_release: root.take_photo()

@@ -12,8 +12,8 @@ source.dir = .
 source.include_exts = py, kv, json, jpg, png, mp4
 
 # Не упаковывать в APK секреты, runtime-БД и служебные каталоги.
-source.exclude_dirs = .git, .idea, __pycache__, .venv, venv, tests, docs, backend
-source.exclude_patterns = *.pyc, *.pyo, .DS_Store, owm_key.txt, diary.db
+source.exclude_dirs = .git, .github, .idea, __pycache__, .venv, venv, tests, docs, backend, harness, .pytest_cache, .ruff_cache
+source.exclude_patterns = *.pyc, *.pyo, .DS_Store, .env, *.key, *.pem, *.jks, *.db, *.log, owm_key.txt, backend.json, client.json
 
 # (необязательно) иконки / заставка
 # icon.filename     = assets/icons/app_icon.png
@@ -44,7 +44,7 @@ android.permissions = \
     INTERNET
 
 android.minapi   = 21                  # (Android 5.0)
-android.sdk      = 33                  # целевая SDK
+android.sdk      = 33                  # targeted SDK; перед публикацией в Play обновить до актуального требования API
 android.ndk      = 25b
 android.arch     = armeabi-v7a, arm64-v8a   # 32-/64-битные ARM
 

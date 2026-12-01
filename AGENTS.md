@@ -17,7 +17,7 @@
 ## Проверки
 
 ```bash
-python3 -m unittest discover -s tests/client -t . -v
+python3 -m unittest discover -s tests/client -t . -v  # нужен Kivy (в CI — xvfb-run)
 make test      # pytest backend в Docker
 make lint      # ruff backend
 ```

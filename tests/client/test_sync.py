@@ -79,6 +79,9 @@ class SyncTestCase(unittest.TestCase):
                         "bait": "Червь",
                         "groundbait": "",
                         "description": "",
+                        "fish": "Окунь",
+                        "fish_count": 3,
+                        "weight_kg": 1.25,
                         "photo": "",
                         "video": "",
                         "weather": {"weather": [{"description": "ясно"}]},
@@ -97,7 +100,15 @@ class SyncTestCase(unittest.TestCase):
         note = db.get_note_by_date("2026-12-01")[0]
         self.assertEqual(note["location"], "Сенеж (сервер)")
         self.assertEqual(note["bait"], "Червь")
+        self.assertEqual(note["fish"], "Окунь")
+        self.assertEqual(note["fish_count"], 3)
+        self.assertEqual(note["weight_kg"], 1.25)
         self.assertIsNotNone(note["weather_json"])
+
+        payload = sent["notes"][0]
+        self.assertEqual(payload["fish"], "")
+        self.assertEqual(payload["fish_count"], 0)
+        self.assertEqual(payload["weight_kg"], 0.0)
 
     def test_sync_without_server_is_reported(self):
         with self.assertRaises(sync.SyncError):

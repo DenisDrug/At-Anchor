@@ -12,6 +12,7 @@ from plyer import camera, filechooser
 
 from utils.db import add_note
 from utils.gps import get_gps
+from utils.sync_runner import auto_sync_after_save
 from utils.weather_api import current_weather, has_api_key
 
 gps = get_gps()
@@ -25,6 +26,9 @@ class AddNoteScreen(Screen):
     bait_input = ObjectProperty(None)
     ground_input = ObjectProperty(None)
     descr_input = ObjectProperty(None)
+    fish_input = ObjectProperty(None)
+    count_input = ObjectProperty(None)
+    weight_input = ObjectProperty(None)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -41,6 +45,9 @@ class AddNoteScreen(Screen):
         self.bait_input = self.ids.bt
         self.ground_input = self.ids.gr
         self.descr_input = self.ids.ds
+        self.fish_input = self.ids.fish
+        self.count_input = self.ids.fish_count
+        self.weight_input = self.ids.weight
         self._set_default_datetime()
 
     def on_pre_enter(self, *args):
@@ -158,6 +165,19 @@ class AddNoteScreen(Screen):
         self.weather_json = data
         toast("Погода добавлена")
 
+    def _catch_values(self) -> tuple[int, float]:
+        """Приводит поля улова к числам; пустые поля означают 0."""
+        count_text = (self.count_input.text or "").strip()
+        weight_text = (self.weight_input.text or "").strip().replace(",", ".")
+        try:
+            count = int(count_text) if count_text else 0
+            weight = float(weight_text) if weight_text else 0.0
+        except ValueError as exc:
+            raise ValueError("Количество и вес должны быть числами") from exc
+        if count < 0 or weight < 0:
+            raise ValueError("Количество и вес не могут быть отрицательными")
+        return count, weight
+
     # ------------------------------------------------------------------
     # Сохранение
     # ------------------------------------------------------------------
@@ -166,6 +186,12 @@ class AddNoteScreen(Screen):
         time_ = self.time_input.text.strip()
         if not date_ or not time_:
             toast("Укажите дату и время")
+            return
+
+        try:
+            fish_count, weight_kg = self._catch_values()
+        except ValueError as exc:
+            toast(str(exc))
             return
 
         weather_json = (
@@ -183,6 +209,9 @@ class AddNoteScreen(Screen):
                 bait=self.bait_input.text.strip(),
                 groundbait=self.ground_input.text.strip(),
                 description=self.descr_input.text.strip(),
+                fish=self.fish_input.text.strip(),
+                fish_count=fish_count,
+                weight_kg=weight_kg,
                 photo=self.photo_path,
                 video=self.video_path,
                 weather_json=weather_json,
@@ -190,6 +219,10 @@ class AddNoteScreen(Screen):
         except Exception as exc:
             toast(f"Не удалось сохранить: {exc}")
             return
+
+        # Сеть не блокирует UI: запись уже лежит в SQLite, а при отсутствии
+        # сервера останется в очереди до ручной синхронизации.
+        auto_sync_after_save()
 
         toast("Заметка сохранена")
         self.manager.current = "archive"

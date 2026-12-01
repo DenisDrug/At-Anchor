@@ -6,6 +6,7 @@ import pathlib
 import tempfile
 
 _FILE_NAME = "backend.json"
+_CLIENT_FILE_NAME = "client.json"
 
 
 def user_data_dir() -> pathlib.Path:
@@ -25,12 +26,41 @@ def _settings_path() -> pathlib.Path:
     return user_data_dir() / _FILE_NAME
 
 
-def _read() -> dict:
+def _read(path: pathlib.Path | None = None) -> dict:
     try:
-        data = json.loads(_settings_path().read_text(encoding="utf-8"))
+        data = json.loads((path or _settings_path()).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def _write_private(path: pathlib.Path, payload: dict) -> None:
+    """Атомарно пишет JSON с правами 0600."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    data = json.dumps(payload, ensure_ascii=False)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=f".{path.name}-", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+            tmp.write(data)
+        os.chmod(tmp_name, 0o600)
+        os.replace(tmp_name, path)
+    except BaseException:
+        pathlib.Path(tmp_name).unlink(missing_ok=True)
+        raise
+
+
+def auto_sync_enabled() -> bool:
+    """Автосинхронизация после сохранения включена по умолчанию."""
+    return bool(_read(user_data_dir() / _CLIENT_FILE_NAME).get("auto_sync", True))
+
+
+def save_auto_sync(enabled: bool) -> None:
+    path = user_data_dir() / _CLIENT_FILE_NAME
+    settings = _read(path)
+    settings["auto_sync"] = bool(enabled)
+    _write_private(path, settings)
 
 
 def backend_url() -> str:
@@ -54,14 +84,4 @@ def save_backend(url: str, token: str = "") -> None:
             path.unlink()
         return
 
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    payload = json.dumps({"url": url, "token": token}, ensure_ascii=False)
-    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".backend-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as tmp:
-            tmp.write(payload)
-        os.chmod(tmp_name, 0o600)
-        os.replace(tmp_name, path)
-    except BaseException:
-        pathlib.Path(tmp_name).unlink(missing_ok=True)
-        raise
+    _write_private(path, {"url": url, "token": token})
