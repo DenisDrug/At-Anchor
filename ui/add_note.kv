@@ -2,21 +2,13 @@
 #:kivy 2.3.0
 
 <AddNoteScreen>:
-    loc_input:  loc
-    date_input: dt
-    time_input: tm
-    tackle_input: tack
-    bait_input:  bt
-    ground_input: gr
-    descr_input: ds
-
     MDBoxLayout:
         orientation: 'vertical'
 
         MDTopAppBar:
             title: 'Новая заметка'
             elevation: 10
-            left_action_items: [['arrow-left', lambda x: setattr(app.root, 'current', 'archive')]]
+            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
 
         MDScrollView:
             MDGridLayout:

@@ -1,50 +1,155 @@
 # utils/weather_api.py
 """
 Модуль-обёртка над REST-API OpenWeatherMap.
-Считывает ключ из переменной окружения OWM_API_KEY или из
-файла .owm_key в домашней директории пользователя.
+
+Ключ ищется в следующем порядке:
+
+1. переменная окружения OWM_API_KEY;
+2. файл, указанный в OWM_KEY_FILE;
+3. файл, сохранённый на экране «Настройки» (приватный каталог приложения);
+4. файл ~/.owm_key в домашнем каталоге.
+
+Ключ не должен храниться в репозитории или попадать в сборку APK.
 """
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from typing import Any, Dict
 
 import requests
 
-# ----------------------------------------------------------------------
-# Где берём ключ
-# ----------------------------------------------------------------------
-def _load_api_key() -> str | None:
-    """
-    Порядок поиска ключа OpenWeatherMap:
+APP_KEY_FILENAME = "owm_key.txt"
+HOME_KEY_FILENAME = ".owm_key"
+OWM_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
 
-    1. Переменная окружения  OWM_API_KEY
-    2. Файл  data/owm_key.txt  (поставляется вместе с приложением)
-    3. Файл  ~/.owm_key        в домашнем каталоге пользователя
-    """
-    # 1) переменная окружения
-    key = os.getenv("OWM_API_KEY")
-    if key:
-        return key.strip()
 
-    # 2) локальный файл в ресурсах проекта
-    local_key_path = Path(__file__).resolve().parent.parent / "data" / "owm_key.txt"
-    if local_key_path.exists():
-        return local_key_path.read_text(encoding="utf-8").strip()
+def _app_key_path() -> Path | None:
+    """Путь к ключу в приватном каталоге Kivy-приложения."""
+    try:
+        from kivy.app import App
+    except ImportError:
+        return None
 
-    # 3) файл в HOME
-    home_key_path = Path.home() / ".owm_key"
-    if home_key_path.exists():
-        return home_key_path.read_text(encoding="utf-8").strip()
+    app = App.get_running_app()
+    if app is None:
+        return None
+    return Path(app.user_data_dir) / APP_KEY_FILENAME
 
-    # ключ не найден
+
+def _home_key_path() -> Path:
+    return Path.home() / HOME_KEY_FILENAME
+
+
+def _key_paths() -> list[Path]:
+    """Файлы, в которых может лежать ключ, в порядке приоритета."""
+    paths: list[Path] = []
+
+    env_file = os.getenv("OWM_KEY_FILE")
+    if env_file:
+        paths.append(Path(env_file).expanduser())
+
+    app_path = _app_key_path()
+    if app_path is not None:
+        paths.append(app_path)
+
+    paths.append(_home_key_path())
+    return paths
+
+
+def _read_key(path: Path) -> str | None:
+    try:
+        if path.is_file():
+            value = path.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+    except (OSError, UnicodeDecodeError):
+        pass
     return None
 
 
-_API_KEY: str | None = _load_api_key()
+def _load_api_key() -> str | None:
+    key = os.getenv("OWM_API_KEY")
+    if key and key.strip():
+        return key.strip()
+
+    for path in _key_paths():
+        value = _read_key(path)
+        if value:
+            return value
+
+    return None
+
+
+def api_key_source() -> str | None:
+    """Где найден ключ. None, если ключа нет."""
+    if os.getenv("OWM_API_KEY", "").strip():
+        return "переменная окружения OWM_API_KEY"
+
+    env_file = os.getenv("OWM_KEY_FILE")
+    if env_file:
+        path = Path(env_file).expanduser()
+        if _read_key(path):
+            return f"файл {path}"
+
+    app_path = _app_key_path()
+    if app_path is not None and _read_key(app_path):
+        return "настройки приложения"
+
+    home_path = _home_key_path()
+    if _read_key(home_path):
+        return f"файл {home_path}"
+
+    return None
+
+
+def has_api_key() -> bool:
+    """Есть ли ключ в окружении, файле или настройках приложения."""
+    return _load_api_key() is not None
+
+
+def save_api_key(key: str) -> Path:
+    """Сохранить ключ в приватном каталоге приложения (или ~/.owm_key)."""
+    value = key.strip()
+    if not value:
+        raise ValueError("Ключ OpenWeatherMap не может быть пустым")
+    if any(ch.isspace() for ch in value):
+        raise ValueError("Ключ OpenWeatherMap не должен содержать пробелов")
+
+    path = _app_key_path() or _home_key_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        # На некоторых платформах chmod недоступен — это не критично.
+        pass
+    return path
+
+
+def clear_api_key() -> bool:
+    """Удалить ключ, сохранённый настройками приложения. Окружение не трогаем."""
+    path = _app_key_path()
+    if path is None:
+        return False
+    try:
+        if not path.is_file():
+            return False
+        path.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _require_key(api_key: str | None = None) -> str:
+    key = api_key or _load_api_key()
+    if not key:
+        raise RuntimeError(
+            "Ключ OpenWeatherMap не задан. Укажите его в «Настройках» приложения, "
+            "в переменной окружения OWM_API_KEY, в OWM_KEY_FILE или в ~/.owm_key."
+        )
+    return key
 
 
 # ----------------------------------------------------------------------
@@ -64,25 +169,24 @@ def current_weather(
     :param lon: долгота
     :param lang: язык ответа (ru, en, …)
     :param units: 'metric', 'imperial' или 'standard'
-    :param api_key: можно передать ключ явно; иначе берётся глобальный
+    :param api_key: можно передать ключ явно; иначе берётся из окружения/файла
     :param timeout: таймаут запроса в секундах
     :raises RuntimeError: если ключ не задан
     :raises requests.RequestException: проблемы сети/HTTP-статус≠200
     """
-    key = api_key or _API_KEY
-    if not key:
-        raise RuntimeError(
-            "Ключ OpenWeatherMap не задан! "
-            "Добавьте переменную окружения OWM_API_KEY "
-            "или файл ~/.owm_key с ключом."
-        )
+    key = _require_key(api_key)
 
-    url = (
-        "https://api.openweathermap.org/data/2.5/weather?"
-        f"lat={lat}&lon={lon}&appid={key}&units={units}&lang={lang}"
+    response = requests.get(
+        OWM_WEATHER_URL,
+        params={
+            "lat": lat,
+            "lon": lon,
+            "appid": key,
+            "units": units,
+            "lang": lang,
+        },
+        timeout=timeout,
     )
-
-    response = requests.get(url, timeout=timeout)
     response.raise_for_status()
     return response.json()  # type: ignore[no-any-return]
 
@@ -97,14 +201,17 @@ def weather_by_city_id(
     """
     Запрос погоды по ID города (fallback, когда нет GPS).
     """
-    key = api_key or _API_KEY
-    if not key:
-        raise RuntimeError("OWM_API_KEY не задан")
+    key = _require_key(api_key)
 
-    url = (
-        "https://api.openweathermap.org/data/2.5/weather?"
-        f"id={city_id}&appid={key}&units={units}&lang={lang}"
+    response = requests.get(
+        OWM_WEATHER_URL,
+        params={
+            "id": city_id,
+            "appid": key,
+            "units": units,
+            "lang": lang,
+        },
+        timeout=timeout,
     )
-    resp = requests.get(url, timeout=timeout)
-    resp.raise_for_status()
-    return resp.json()
+    response.raise_for_status()
+    return response.json()  # type: ignore[no-any-return]

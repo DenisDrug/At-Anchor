@@ -1,29 +1,6 @@
 #:kivy 2.3.0
 
 <RootLayout>:
-    orientation: 'horizontal'
-
-    # ---------- левая боковая панель ----------
-    MDBoxLayout:
-        size_hint_x: None
-        width: dp(200)
-        md_bg_color: app.theme_cls.bg_dark
-        padding: dp(4)
-
-        MDScrollView:
-            MDList:
-                OneLineListItem:
-                    text: "Добавить заметку"
-                    on_release: scr_mngr.current = 'add'
-                OneLineListItem:
-                    text: "Архив заметок"
-                    on_release: scr_mngr.current = 'archive'
-                OneLineListItem:
-                    text: "Погода"
-                    on_release: scr_mngr.current = 'weather'
-                OneLineListItem:
-                    text: "Календарь рыбака"
-                    on_release: scr_mngr.current = 'fishcal'
 
     # ---------- центральная область ----------
     ScreenManager:
@@ -37,3 +14,43 @@
             name: 'weather'
         FishCalendarScreen:
             name: 'fishcal'
+        SettingsScreen:
+            name: 'settings'
+
+    # ---------- боковая панель (выдвигается гамбургером) ----------
+    MDNavigationDrawer:
+        id: nav_drawer
+
+        MDNavigationDrawerMenu:
+            MDNavigationDrawerLabel:
+                text: 'На Якоре'
+
+            MDNavigationDrawerItem:
+                text: 'Добавить заметку'
+                on_release:
+                    scr_mngr.current = 'add'
+                    nav_drawer.set_state('close')
+
+            MDNavigationDrawerItem:
+                text: 'Архив заметок'
+                on_release:
+                    scr_mngr.current = 'archive'
+                    nav_drawer.set_state('close')
+
+            MDNavigationDrawerItem:
+                text: 'Погода'
+                on_release:
+                    scr_mngr.current = 'weather'
+                    nav_drawer.set_state('close')
+
+            MDNavigationDrawerItem:
+                text: 'Календарь рыбака'
+                on_release:
+                    scr_mngr.current = 'fishcal'
+                    nav_drawer.set_state('close')
+
+            MDNavigationDrawerItem:
+                text: 'Настройки'
+                on_release:
+                    scr_mngr.current = 'settings'
+                    nav_drawer.set_state('close')

@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-at_anchor}
+      POSTGRES_USER: ${POSTGRES_USER:-at_anchor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-at_anchor}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-at_anchor} -d ${POSTGRES_DB:-at_anchor}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-at_anchor}:${POSTGRES_PASSWORD:-at_anchor}@db:5432/${POSTGRES_DB:-at_anchor}
+      API_TOKEN: ${API_TOKEN:-}
+    ports:
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8010}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

@@ -1,17 +1,18 @@
 # screens/weather.py
+import threading
+
+from kivy.clock import Clock
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 
 # --------------------------------------------------------------------
-# Пытаемся подключить GPS-бэкенд Plyer.
-# На Windows/Linux десктопах он отсутствует – получим None.
+# GPS доступен только на мобильных платформах; на десктопе — fallback.
 # --------------------------------------------------------------------
-try:
-    from plyer import gps as plyer_gps      # Android/iOS
-except ModuleNotFoundError:
-    plyer_gps = None                        # Desktop fallback
+from utils.gps import get_gps
 
-from utils.weather_api import current_weather
+plyer_gps = get_gps()
+
+from utils.weather_api import current_weather, has_api_key
 
 # ― Fallback-координаты (Солигорск). Меняйте при желании.
 FALLBACK_LAT = 53.9145278
@@ -24,60 +25,98 @@ class WeatherScreen(Screen):
     на десктопе сразу показывает погоду по фиксированным широте/долготе.
     """
 
-    # --------------------------------------------------------------
-    # Жизненный цикл
-    # --------------------------------------------------------------
     def on_pre_enter(self, *args):
+        if not has_api_key():
+            self._show_message(
+                "Ключ OpenWeatherMap не задан",
+                "Откройте раздел «Настройки» и сохраните ключ.",
+            )
+            return
+
         if plyer_gps:
-            # Мобильная ОС – пробуем запустить GPS
             try:
-                plyer_gps.configure(on_location=self._on_location,
-                                    on_status=lambda *a: None)
+                self._show_message("Определяем местоположение…", "")
+                plyer_gps.configure(
+                    on_location=self._on_location,
+                    on_status=lambda *a: None,
+                )
                 plyer_gps.start(minTime=1000, minDistance=0)
                 return
             except Exception:
                 # не получилось запустить GPS → fallback
                 pass
 
-        # Десктоп или ошибка GPS
         self._show_weather(FALLBACK_LAT, FALLBACK_LON)
 
-    # --------------------------------------------------------------
-    # Колбэк GPS
-    # --------------------------------------------------------------
     def _on_location(self, **loc):
         lat, lon = loc.get("lat"), loc.get("lon")
+
+        if plyer_gps:
+            try:
+                plyer_gps.stop()
+            except Exception:
+                pass
+
         if lat is None or lon is None:
             toast("Координаты не получены, используем fallback")
             self._show_weather(FALLBACK_LAT, FALLBACK_LON)
         else:
             self._show_weather(lat, lon)
 
-        if plyer_gps:
-            plyer_gps.stop()
-
-    # --------------------------------------------------------------
-    # Отрисовка на экране
-    # --------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Загрузка и отрисовка
+    # ------------------------------------------------------------------
     def _show_weather(self, lat: float, lon: float) -> None:
-        """
-        Запрашивает погоду и обновляет UI.
-        """
+        self._show_message("Загрузка погоды…", "")
+        threading.Thread(
+            target=self._fetch_weather,
+            args=(lat, lon),
+            daemon=True,
+        ).start()
+
+    def _fetch_weather(self, lat: float, lon: float) -> None:
         try:
             data = current_weather(lat, lon)
-        except Exception as e:
-            toast(f"Ошибка погоды: {e}")
+        except Exception as exc:
+            message = f"Ошибка погоды: {exc}"
+            Clock.schedule_once(
+                lambda dt, msg=message: self._show_message(
+                    "Погода недоступна", msg
+                )
+            )
             return
 
-        # Город, температура, описание
-        self.ids.city.text = data.get("name", "")
-        self.ids.temp.text = f"{data['main']['temp']:+.1f} °C"
-        self.ids.desc.text = data["weather"][0]["description"]
+        Clock.schedule_once(lambda dt: self._render_weather(data))
 
-        # Давление: из hPa переводим в мм рт. ст.
-        press_hpa = data["main"].get("pressure")
-        if press_hpa is not None:
-            press_mmhg = int(press_hpa * 0.75006)
-            self.ids.press.text = f"Давление: {press_mmhg} мм рт. ст."
-        else:
-            self.ids.press.text = ""
+    def _render_weather(self, data: dict) -> None:
+        self.ids.city.text = data.get("name", "")
+        self.ids.temp.text = self._format_temp(data)
+        self.ids.desc.text = self._format_description(data)
+        self.ids.press.text = self._format_pressure(data)
+
+    def _show_message(self, title: str, detail: str) -> None:
+        self.ids.city.text = title
+        self.ids.temp.text = ""
+        self.ids.desc.text = detail
+        self.ids.press.text = ""
+
+    @staticmethod
+    def _format_temp(data: dict) -> str:
+        temp = (data.get("main") or {}).get("temp")
+        return f"{temp:+.1f} °C" if temp is not None else ""
+
+    @staticmethod
+    def _format_description(data: dict) -> str:
+        items = data.get("weather")
+        if not isinstance(items, list) or not items:
+            return ""
+        current = items[0]
+        return current.get("description", "") if isinstance(current, dict) else ""
+
+    @staticmethod
+    def _format_pressure(data: dict) -> str:
+        press_hpa = (data.get("main") or {}).get("pressure")
+        if press_hpa is None:
+            return ""
+        press_mmhg = int(press_hpa * 0.75006)
+        return f"Давление: {press_mmhg} мм рт. ст."

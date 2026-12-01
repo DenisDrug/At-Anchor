@@ -1,11 +1,20 @@
 import json
+import threading
+from datetime import datetime
+from pathlib import Path
 
-from kivy.uix.screenmanager import Screen
+from kivy.app import App
+from kivy.clock import Clock
 from kivy.properties import ObjectProperty
+from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
-from plyer import camera, filechooser, gps
+from plyer import camera, filechooser
+
 from utils.db import add_note
-from utils.weather_api import current_weather
+from utils.gps import get_gps
+from utils.weather_api import current_weather, has_api_key
+
+gps = get_gps()
 
 
 class AddNoteScreen(Screen):
@@ -16,55 +25,171 @@ class AddNoteScreen(Screen):
     bait_input = ObjectProperty(None)
     ground_input = ObjectProperty(None)
     descr_input = ObjectProperty(None)
-    photo_path = ''
-    video_path = ''
-    weather_json = None
 
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.photo_path = ""
+        self.video_path = ""
+        self.weather_json = None
 
-def on_pre_enter(self, *a):
-    # получить дату/время сейчас
-    from datetime import datetime
-    now = datetime.now()
-    self.date_input.text = now.strftime('%Y-%m-%d')
-    self.time_input.text = now.strftime('%H:%M')
+    def on_kv_post(self, base_widget):
+        # id становятся доступны только после применения KV-правила.
+        self.loc_input = self.ids.loc
+        self.date_input = self.ids.dt
+        self.time_input = self.ids.tm
+        self.tackle_input = self.ids.tack
+        self.bait_input = self.ids.bt
+        self.ground_input = self.ids.gr
+        self.descr_input = self.ids.ds
+        self._set_default_datetime()
 
+    def on_pre_enter(self, *args):
+        if self.date_input is None or self.time_input is None:
+            # Экран добавляется в ScreenManager раньше, чем применяется KV.
+            Clock.schedule_once(self._set_default_datetime, 0)
+            return
+        self._set_default_datetime()
 
-def take_photo(self):
-    filename = 'photo_' + self.date_input.text + '_' + self.time_input.text + '.jpg'
-    dest = str((self.manager.app_dir / 'assets' / 'media' / filename).resolve())
-    camera.take_picture(filename=dest,
-                        on_complete=lambda x: self._set_photo(dest))
+    def _set_default_datetime(self, *args):
+        if self.date_input is None or self.time_input is None:
+            return
+        now = datetime.now()
+        if not self.date_input.text:
+            self.date_input.text = now.strftime("%Y-%m-%d")
+        if not self.time_input.text:
+            self.time_input.text = now.strftime("%H:%M")
 
+    # ------------------------------------------------------------------
+    # Медиа
+    # ------------------------------------------------------------------
+    def _media_dir(self) -> Path:
+        app = App.get_running_app()
+        if app is not None:
+            base = Path(app.user_data_dir)
+        else:
+            base = Path.home() / ".at-anchor"
+        media = base / "media"
+        media.mkdir(parents=True, exist_ok=True)
+        return media
 
-def _set_photo(self, path): self.photo_path = path
+    def _safe_stamp(self) -> str:
+        raw = f"{self.date_input.text}_{self.time_input.text}"
+        return "".join(
+            ch if ch.isalnum() or ch in "-_" else "-" for ch in raw
+        )
 
+    def take_photo(self):
+        try:
+            dest = self._media_dir() / f"photo_{self._safe_stamp()}.jpg"
+            camera.take_picture(
+                filename=str(dest),
+                on_complete=lambda path: self._set_photo(path or str(dest)),
+            )
+        except Exception as exc:
+            toast(f"Камера недоступна: {exc}")
 
-def choose_video(self):
-    filechooser.open_file(on_selection=self._set_video,
-                          filters=[('*.mp4', '*.avi')])
+    def _set_photo(self, path):
+        self.photo_path = path or ""
 
+    def choose_video(self):
+        try:
+            filechooser.open_file(
+                on_selection=self._set_video,
+                filters=[("Video", "*.mp4", "*.avi")],
+            )
+        except Exception as exc:
+            toast(f"Выбор файла недоступен: {exc}")
 
-def _set_video(self, selection):
-    if selection: self.video_path = selection[0]
+    def _set_video(self, selection):
+        if selection:
+            self.video_path = selection[0]
 
+    # ------------------------------------------------------------------
+    # Погода OpenWeatherMap
+    # ------------------------------------------------------------------
+    def grab_weather(self):
+        if not has_api_key():
+            toast("Ключ OpenWeatherMap не задан. Откройте «Настройки».")
+            return
 
-def grab_weather(self):
-    def _success(lat, lon, alt, speed, bearing):
-        self.weather_json = current_weather(lat, lon)
-        toast('Погода добавлена')
-        gps.stop()
+        if gps is None:
+            toast("GPS доступен только на телефоне")
+            return
 
-    gps.configure(on_location=_success, on_status=lambda *a: None)
-    gps.start()
+        try:
+            gps.configure(
+                on_location=self._on_location,
+                on_status=lambda *a: None,
+            )
+            gps.start(minTime=1000, minDistance=0)
+            toast("Определяем местоположение…")
+        except Exception as exc:
+            toast(f"GPS недоступен: {exc}")
 
+    def _on_location(self, **loc):
+        if gps is not None:
+            try:
+                gps.stop()
+            except Exception:
+                pass
 
-def save(self):
-    add_note(
-        date=self.date_input.text, time=self.time_input.text,
-        location=self.loc_input.text, tackle=self.tackle_input.text,
-        bait=self.bait_input.text, groundbait=self.ground_input.text,
-        description=self.descr_input.text, photo=self.photo_path,
-        video=self.video_path, weather_json=json.dumps(self.weather_json)
-    )
-    toast('Заметка сохранена')
-    self.manager.current = 'archive'
+        lat, lon = loc.get("lat"), loc.get("lon")
+        if lat is None or lon is None:
+            toast("Не удалось получить координаты")
+            return
+
+        threading.Thread(
+            target=self._fetch_weather,
+            args=(lat, lon),
+            daemon=True,
+        ).start()
+
+    def _fetch_weather(self, lat, lon):
+        try:
+            data = current_weather(lat, lon)
+        except Exception as exc:
+            message = f"Ошибка погоды: {exc}"
+            Clock.schedule_once(lambda dt, msg=message: toast(msg))
+            return
+
+        Clock.schedule_once(lambda dt: self._weather_loaded(data))
+
+    def _weather_loaded(self, data):
+        self.weather_json = data
+        toast("Погода добавлена")
+
+    # ------------------------------------------------------------------
+    # Сохранение
+    # ------------------------------------------------------------------
+    def save(self):
+        date_ = self.date_input.text.strip()
+        time_ = self.time_input.text.strip()
+        if not date_ or not time_:
+            toast("Укажите дату и время")
+            return
+
+        weather_json = (
+            json.dumps(self.weather_json, ensure_ascii=False)
+            if self.weather_json
+            else None
+        )
+
+        try:
+            add_note(
+                date=date_,
+                time=time_,
+                location=self.loc_input.text.strip(),
+                tackle=self.tackle_input.text.strip(),
+                bait=self.bait_input.text.strip(),
+                groundbait=self.ground_input.text.strip(),
+                description=self.descr_input.text.strip(),
+                photo=self.photo_path,
+                video=self.video_path,
+                weather_json=weather_json,
+            )
+        except Exception as exc:
+            toast(f"Не удалось сохранить: {exc}")
+            return
+
+        toast("Заметка сохранена")
+        self.manager.current = "archive"

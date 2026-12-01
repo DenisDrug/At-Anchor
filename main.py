@@ -3,8 +3,9 @@ from pathlib import Path
 
 from kivy.lang import Builder
 from kivymd.app import MDApp
-from kivymd.uix.boxlayout import MDBoxLayout          # <-- добавили
-from kivymd.uix.toolbar import MDTopAppBar            # noqa: F401 (регистрация)
+from kivymd.uix.boxlayout import MDBoxLayout  # noqa: F401 (регистрация)
+from kivymd.uix.navigationdrawer import MDNavigationLayout  # noqa: F401
+from kivymd.uix.toolbar import MDTopAppBar  # noqa: F401 (регистрация)
 
 from utils.db import init_db
 
@@ -14,10 +15,14 @@ from screens.add_note import AddNoteScreen
 from screens.archive import ArchiveScreen
 from screens.weather import WeatherScreen
 from screens.fish_calendar import FishCalendarScreen
+from screens.settings import SettingsScreen
 
 
-class RootLayout(MDBoxLayout):                        # <-- новый контейнер
-    pass
+class RootLayout(MDNavigationLayout):
+    """Корень приложения: ScreenManager + выдвижная панель навигации."""
+
+    def toggle_nav_drawer(self) -> None:
+        self.ids.nav_drawer.set_state("toggle")
 
 
 class FishingDiaryApp(MDApp):
@@ -30,7 +35,7 @@ class FishingDiaryApp(MDApp):
         # загружаем kv-файлы
         for kv in (
             'ui/main.kv', 'ui/add_note.kv', 'ui/archive.kv',
-            'ui/weather.kv', 'ui/fish_calendar.kv'
+            'ui/weather.kv', 'ui/fish_calendar.kv', 'ui/settings.kv'
         ):
             Builder.load_file(str(self.app_dir / kv))
 

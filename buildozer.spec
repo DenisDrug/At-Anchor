@@ -9,7 +9,11 @@ version = 0.1.0                        # версионирование SemVer
 # -------------------------------------------------------------------------
 # Исходники и ресурсы
 source.dir = .
-source.include_exts = py, kv, json, db, jpg, png, mp4, txt
+source.include_exts = py, kv, json, jpg, png, mp4
+
+# Не упаковывать в APK секреты, runtime-БД и служебные каталоги.
+source.exclude_dirs = .git, .idea, __pycache__, .venv, venv, tests, docs, backend
+source.exclude_patterns = *.pyc, *.pyo, .DS_Store, owm_key.txt, diary.db
 
 # (необязательно) иконки / заставка
 # icon.filename     = assets/icons/app_icon.png
@@ -20,9 +24,9 @@ source.include_exts = py, kv, json, db, jpg, png, mp4, txt
 requirements = \
     python3, \
     kivy==2.3.0, \
-    kivymd>=1.2.0, \
-    requests, \
-    plyer
+    kivymd==1.2.0, \
+    requests>=2.31, \
+    plyer>=2.1
 
 # -------------------------------------------------------------------------
 # Графика и ориентация

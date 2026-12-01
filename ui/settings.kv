@@ -1,0 +1,96 @@
+
+#:kivy 2.3.0
+
+<SettingsScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+
+        MDTopAppBar:
+            title: 'Настройки'
+            elevation: 10
+            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
+
+        MDScrollView:
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(20)
+                spacing: dp(12)
+
+                MDLabel:
+                    text: 'OpenWeatherMap'
+                    font_style: 'Subtitle1'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDLabel:
+                    id: key_status
+                    text: ''
+                    halign: 'center'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDTextField:
+                    id: key_input
+                    hint_text: 'Ключ OpenWeatherMap'
+                    password: True
+
+                MDRaisedButton:
+                    text: 'Сохранить ключ'
+                    on_release: root.save_key()
+
+                MDRaisedButton:
+                    text: 'Удалить ключ из настроек'
+                    on_release: root.clear_key()
+
+                MDLabel:
+                    text: 'Ключ хранится в приватном каталоге приложения и не попадает в APK.'
+                    halign: 'center'
+                    font_style: 'Caption'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDLabel:
+                    text: 'Сервер (PostgreSQL)'
+                    font_style: 'Subtitle1'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDLabel:
+                    id: server_status
+                    text: ''
+                    halign: 'center'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDTextField:
+                    id: server_input
+                    hint_text: 'http://192.168.1.10:8010'
+
+                MDTextField:
+                    id: token_input
+                    hint_text: 'Токен API (если задан на сервере)'
+                    password: True
+
+                MDRaisedButton:
+                    text: 'Сохранить сервер'
+                    on_release: root.save_server()
+
+                MDRaisedButton:
+                    text: 'Синхронизировать'
+                    on_release: root.sync_now()
+
+                MDLabel:
+                    id: sync_status
+                    text: ''
+                    halign: 'center'
+                    size_hint_y: None
+                    height: self.texture_size[1]
+
+                MDLabel:
+                    text: 'Без сервера заметки сохраняются локально и уйдут в PostgreSQL при следующей синхронизации.'
+                    halign: 'center'
+                    font_style: 'Caption'
+                    size_hint_y: None
+                    height: self.texture_size[1]

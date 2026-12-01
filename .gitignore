@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Runtime data and secrets
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+owm_key.txt
+.env
+*.keystore
+*.jks
+
+# Media and build artifacts
+assets/media/
+build/
+bin/
+.buildozer/
+*.apk
+*.aab

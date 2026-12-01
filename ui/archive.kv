@@ -6,6 +6,7 @@
         MDTopAppBar:
             title: 'Архив'
             elevation: 10
+            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
             right_action_items: [['calendar', lambda x: root.open_calendar()]]
 
         MDScrollView:

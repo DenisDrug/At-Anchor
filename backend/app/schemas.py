@@ -1,0 +1,45 @@
+from datetime import date as date_type
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class NoteIn(BaseModel):
+    client_id: str = Field(min_length=1, max_length=64)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time: str = Field(default="", max_length=5)
+    location: str = ""
+    tackle: str = ""
+    bait: str = ""
+    groundbait: str = ""
+    description: str = ""
+    photo: str = ""
+    video: str = ""
+    weather: dict[str, Any] | None = None
+
+    @field_validator("date")
+    @classmethod
+    def _validate_date(cls, value: str) -> str:
+        try:
+            date_type.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("date must be a valid YYYY-MM-DD date") from exc
+        return value
+
+
+class NoteOut(NoteIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class SyncRequest(BaseModel):
+    notes: list[NoteIn] = Field(default_factory=list, max_length=500)
+
+
+class SyncResponse(BaseModel):
+    accepted: list[str]
+    notes: list[NoteOut]

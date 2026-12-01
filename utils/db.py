@@ -1,35 +1,207 @@
+import json
 import pathlib
+import shutil
 import sqlite3
+import uuid
+from contextlib import closing
+from datetime import datetime, timezone
 
-DB_PATH = pathlib.Path(__file__).parent.parent / 'data' / 'diary.db'
+from utils.preferences import user_data_dir
 
+_LEGACY_DB_PATH = pathlib.Path(__file__).parent.parent / "data" / "diary.db"
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-    cur.execute('''CREATE TABLE IF NOT EXISTS notes (
+_CREATE_NOTES = """
+CREATE TABLE IF NOT EXISTS notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     date TEXT, time TEXT, location TEXT,
     tackle TEXT, bait TEXT, groundbait TEXT,
     description TEXT, photo TEXT, video TEXT,
-    weather_json TEXT
-    )''')
-    conn.commit();
-    conn.close()
+    weather_json TEXT,
+    client_id TEXT,
+    synced INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT
+)
+"""
 
 
-def add_note(**kwargs):
-    keys = ','.join(kwargs.keys())
-    q = ','.join(['?'] * len(kwargs))
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute(f'INSERT INTO notes({keys}) VALUES({q})', tuple(kwargs.values()))
-    conn.commit();
-    conn.close()
+def _db_path() -> pathlib.Path:
+    """Локальный кэш живёт в приватном каталоге приложения."""
+    db_path = user_data_dir() / "diary.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Однократно переносим старую базу из репозитория, если она есть.
+    if not db_path.exists() and _LEGACY_DB_PATH.exists():
+        shutil.copy2(_LEGACY_DB_PATH, db_path)
+
+    return db_path
 
 
-def get_note_by_date(date_: str):
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.execute('SELECT * FROM notes WHERE date=?', (date_,))
-    rows = cur.fetchall();
-    conn.close()
-    return rows
+def _connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(_db_path())
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(notes)")}
+
+    if "client_id" not in columns:
+        conn.execute("ALTER TABLE notes ADD COLUMN client_id TEXT")
+    if "synced" not in columns:
+        conn.execute("ALTER TABLE notes ADD COLUMN synced INTEGER NOT NULL DEFAULT 0")
+    if "created_at" not in columns:
+        conn.execute("ALTER TABLE notes ADD COLUMN created_at TEXT")
+
+    # Старым заметкам выдаём client_id, чтобы синхронизация была идемпотентной.
+    rows = conn.execute(
+        "SELECT id FROM notes WHERE client_id IS NULL OR client_id = ''"
+    ).fetchall()
+    for row in rows:
+        conn.execute(
+            "UPDATE notes SET client_id = ? WHERE id = ?",
+            (str(uuid.uuid4()), row["id"]),
+        )
+
+    conn.execute("UPDATE notes SET synced = 0 WHERE synced IS NULL")
+    conn.execute("UPDATE notes SET created_at = ? WHERE created_at IS NULL", (_utcnow(),))
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ix_notes_client_id ON notes(client_id)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_notes_date ON notes(date)")
+
+
+def init_db() -> None:
+    with closing(_connect()) as conn, conn:
+        conn.execute(_CREATE_NOTES)
+        _migrate_schema(conn)
+
+
+def add_note(
+    date: str,
+    time: str,
+    location: str = "",
+    tackle: str = "",
+    bait: str = "",
+    groundbait: str = "",
+    description: str = "",
+    photo: str = "",
+    video: str = "",
+    weather_json: str | None = None,
+    client_id: str | None = None,
+) -> str:
+    """Сохраняет заметку локально и возвращает её client_id."""
+    client_id = client_id or str(uuid.uuid4())
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            """
+            INSERT INTO notes (
+                date, time, location, tackle, bait, groundbait,
+                description, photo, video, weather_json,
+                client_id, synced, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """,
+            (
+                date,
+                time,
+                location,
+                tackle,
+                bait,
+                groundbait,
+                description,
+                photo,
+                video,
+                weather_json,
+                client_id,
+                _utcnow(),
+            ),
+        )
+    return client_id
+
+
+def get_note_by_date(date_: str) -> list[sqlite3.Row]:
+    with closing(_connect()) as conn:
+        return conn.execute(
+            "SELECT * FROM notes WHERE date = ? ORDER BY time, id", (date_,)
+        ).fetchall()
+
+
+def pending_notes() -> list[dict]:
+    """Заметки, которые ещё не принял сервер."""
+    with closing(_connect()) as conn:
+        rows = conn.execute(
+            "SELECT * FROM notes WHERE synced = 0 ORDER BY date, time, id"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_synced(client_ids: list[str]) -> None:
+    if not client_ids:
+        return
+    placeholders = ",".join("?" * len(client_ids))
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            f"UPDATE notes SET synced = 1 WHERE client_id IN ({placeholders})",
+            tuple(client_ids),
+        )
+
+
+def apply_server_notes(notes: list[dict]) -> None:
+    """Применяет заметки сервера: сервер — источник истины."""
+    with closing(_connect()) as conn, conn:
+        for note in notes:
+            client_id = str(note.get("client_id") or "").strip()
+            if not client_id:
+                continue
+
+            weather = note.get("weather")
+            weather_json = (
+                json.dumps(weather, ensure_ascii=False)
+                if isinstance(weather, dict)
+                else None
+            )
+            values = (
+                note.get("date") or "",
+                note.get("time") or "",
+                note.get("location") or "",
+                note.get("tackle") or "",
+                note.get("bait") or "",
+                note.get("groundbait") or "",
+                note.get("description") or "",
+                note.get("photo") or "",
+                note.get("video") or "",
+                weather_json,
+                note.get("created_at") or _utcnow(),
+                client_id,
+            )
+
+            updated = conn.execute(
+                """
+                UPDATE notes SET
+                    date = ?, time = ?, location = ?, tackle = ?, bait = ?,
+                    groundbait = ?, description = ?, photo = ?, video = ?,
+                    weather_json = ?, created_at = ?, synced = 1
+                WHERE client_id = ?
+                """,
+                values,
+            )
+            if updated.rowcount == 0:
+                conn.execute(
+                    """
+                    INSERT INTO notes (
+                        date, time, location, tackle, bait, groundbait,
+                        description, photo, video, weather_json,
+                        created_at, client_id, synced
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                    """,
+                    values,
+                )
+
+
+def note_count() -> int:
+    with closing(_connect()) as conn:
+        row = conn.execute("SELECT COUNT(*) AS total FROM notes").fetchone()
+    return int(row["total"])
