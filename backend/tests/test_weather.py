@@ -114,6 +114,7 @@ def test_weather_reports_upstream_failure(client: TestClient, monkeypatch) -> No
 
 def test_weather_requires_token_when_configured(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr(settings, "api_token", "secret-token")
+    client.headers.pop("Authorization", None)
 
     response = client.get("/api/v1/weather", params={"lat": 53.9, "lon": 25.2})
     assert response.status_code == 401

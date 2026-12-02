@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.main import _token_hash
+from app.main import _session_is_active, _token_hash
 from app.models import User, UserSession
 
 
@@ -23,7 +23,7 @@ def test_register_login_logout_and_session_check(client: TestClient) -> None:
         assert user is not None
         stored = session.scalar(select(UserSession).where(UserSession.user_id == user.id))
         assert stored is not None
-        assert stored.expires_at > datetime.now(UTC)
+        assert _session_is_active(stored)
     assert (
         client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {body['token']}"}).json()[
             "email"
