@@ -1,0 +1,183 @@
+#:kivy 2.3.0
+
+<SunMoonScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        SeaTopBar:
+            title: 'Солнце и луна'
+            right_icon: 'crosshairs-gps'
+            right_action: root.refresh_location
+
+        MDScrollView:
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(10)
+
+                MDBoxLayout:
+                    id: tabs
+                    orientation: 'horizontal'
+                    size_hint_y: None
+                    height: dp(34)
+                    spacing: dp(5)
+
+                SeaCard:
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(20)
+                        Label:
+                            text: 'Луна'
+                            font_name: 'ManropeExtraBold'
+                            font_size: sp(13)
+                            color: app.palette.teal
+                            size_hint_x: None
+                            width: self.texture_size[0]
+                            valign: 'middle'
+                        Widget:
+                        Label:
+                            text: root.city
+                            font_name: 'Manrope'
+                            font_size: sp(13)
+                            color: app.palette.text
+                            size_hint_x: None
+                            width: self.texture_size[0]
+                            valign: 'middle'
+
+                    Label:
+                        text: root.phase
+                        font_name: 'Manrope'
+                        font_size: sp(12)
+                        italic: True
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'center'
+                        valign: 'middle'
+
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(50)
+                        spacing: dp(8)
+                        MetricTile:
+                            label: 'Расстояние'
+                            value: root.distance_text
+                        MetricTile:
+                            label: 'Освещение'
+                            value: root.illumination_text
+                        MetricTile:
+                            label: 'Возраст'
+                            value: root.age_text
+
+                    MoonArc:
+                        id: moon_arc
+                        progress: root.moon_progress
+                        track_color: app.palette.border
+                        accent_color: app.palette.teal
+                        moon_color: app.palette.text
+                        surface_color: app.palette.surface
+                        size_hint_y: None
+                        height: dp(100)
+
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(20)
+                        Label:
+                            text: 'Восход ' + root.moon_rise_text
+                            font_name: 'Manrope'
+                            font_size: sp(11)
+                            color: app.palette.muted
+                            size_hint_x: None
+                            width: self.texture_size[0]
+                            valign: 'middle'
+                        Widget:
+                        Label:
+                            text: 'Заход ' + root.moon_set_text
+                            font_name: 'Manrope'
+                            font_size: sp(11)
+                            color: app.palette.muted
+                            size_hint_x: None
+                            width: self.texture_size[0]
+                            valign: 'middle'
+
+                SeaCard:
+                    Label:
+                        text: 'Солнце'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(13)
+                        color: app.palette.teal
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    FloatLayout:
+                        size_hint_y: None
+                        height: dp(300)
+
+                        SunDial:
+                            id: sun_dial
+                            progress: root.sun_progress
+                            start_hour: root.sun_start_hour
+                            end_hour: root.sun_end_hour
+                            border_color: app.palette.teal
+                            day_color: [0.18, 0.40, 0.51, 1]
+                            night_color: app.palette.bg
+                            sun_color: app.palette.accent
+                            size_hint: None, None
+                            size: dp(200), dp(200)
+                            pos_hint: {'center_x': .5, 'center_y': .5}
+
+                        AstroStat:
+                            label: 'Полдень'
+                            value: root.noon_text
+                            align: 'center'
+                            pos_hint: {'center_x': .5, 'top': 1}
+                        AstroStat:
+                            label: 'Полночь'
+                            value: root.midnight_text
+                            align: 'center'
+                            pos_hint: {'center_x': .5, 'y': 0}
+
+                        AstroStat:
+                            label: 'Восход'
+                            value: root.sunrise_text
+                            pos_hint: {'x': 0, 'center_y': .66}
+                        AstroStat:
+                            label: 'Закат'
+                            value: root.sunset_text
+                            align: 'right'
+                            pos_hint: {'right': 1, 'center_y': .66}
+                        AstroStat:
+                            label: 'Рассвет'
+                            value: root.dawn_text
+                            pos_hint: {'x': 0, 'center_y': .40}
+                        AstroStat:
+                            label: 'Сумерки'
+                            value: root.dusk_text
+                            align: 'right'
+                            pos_hint: {'right': 1, 'center_y': .40}
+
+                        AstroStat:
+                            label: 'День'
+                            value: root.day_text
+                            align: 'center'
+                            pos_hint: {'center_x': .5, 'center_y': .62}
+                        AstroStat:
+                            label: 'Ночь'
+                            value: root.night_text
+                            align: 'center'
+                            pos_hint: {'center_x': .5, 'center_y': .38}

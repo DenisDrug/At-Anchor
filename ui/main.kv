@@ -26,6 +26,14 @@
             name: 'units'
         NotificationsScreen:
             name: 'notifications'
+        LoginScreen:
+            name: 'login'
+        RegisterScreen:
+            name: 'register'
+        ResetPasswordScreen:
+            name: 'reset_password'
+        SunMoonScreen:
+            name: 'sun_moon'
 
     # ---------- боковая панель ----------
     MDNavigationDrawer:
@@ -78,9 +86,83 @@
                     valign: 'middle'
                     text_size: self.size
 
+                Widget:
+
+                LoginButton:
+                    icon: 'login-variant' if root.guest else 'account-circle'
+                    action: root.open_account
+                    pos_hint: {'center_y': .5}
+
+            SeaCard:
+                opacity: .55 if root.guest else 0
+                height: self.minimum_height if root.guest else 0
+                padding: dp(12) if root.guest else 0
+                spacing: dp(8) if root.guest else 0
+                disabled: not root.guest
+
+                Label:
+                    text: 'Гостевой режим'
+                    font_name: 'ManropeExtraBold'
+                    font_size: sp(14)
+                    color: app.palette.text
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+
+                Label:
+                    text: 'Данные не сохраняются, другое место для погоды выбрать нельзя.'
+                    font_name: 'Manrope'
+                    font_size: sp(11)
+                    color: app.palette.muted
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+
+                SeaButton:
+                    text: 'Войти или создать аккаунт'
+                    height: dp(40)
+                    padding: dp(8), 0
+                    action: root.open_account
+
+            SeaCard:
+                opacity: 1 if not root.guest else 0
+                height: self.minimum_height if not root.guest else 0
+                padding: dp(12) if not root.guest else 0
+                spacing: dp(6) if not root.guest else 0
+                disabled: root.guest
+
+                Label:
+                    text: root.account_name
+                    font_name: 'ManropeExtraBold'
+                    font_size: sp(14)
+                    color: app.palette.text
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+
+                Label:
+                    text: root.account_email
+                    font_name: 'Manrope'
+                    font_size: sp(11)
+                    color: app.palette.muted
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+
+                SeaButton:
+                    text: 'Выйти'
+                    icon: 'logout'
+                    filled: False
+                    height: dp(38)
+                    action: root.logout
+
             Widget:
                 size_hint_y: None
-                height: dp(14)
+                height: dp(10)
 
             SectionLabel:
                 text: 'ДНЕВНИК'
@@ -90,14 +172,25 @@
                 text: 'Добавить улов'
                 screen: 'add'
                 active: scr_mngr.current == 'add'
-                on_release: app.root.go('add')
+                locked: root.guest
+                on_release: root.guest_blocked() if self.locked else root.go('add')
 
             NavItem:
                 icon: 'fish'
                 text: 'Уловы'
                 screen: 'archive'
                 active: scr_mngr.current == 'archive'
-                on_release: app.root.go('archive')
+                locked: root.guest
+                on_release: root.guest_blocked() if self.locked else root.go('archive')
+
+            NavItem:
+                icon: 'map-marker'
+                text: 'Локации'
+                screen: 'locations'
+                locked: root.guest
+                opacity: .55 if root.guest else 0
+                height: dp(48) if root.guest else 0
+                on_release: root.guest_blocked() if self.locked else root.go('locations')
 
             Widget:
                 size_hint_y: None
@@ -116,9 +209,17 @@
             NavItem:
                 icon: 'weather-partly-cloudy'
                 text: 'Погода'
+                subtitle: 'только ваше место'
                 screen: 'weather'
                 active: scr_mngr.current == 'weather'
                 on_release: app.root.go('weather')
+
+            NavItem:
+                icon: 'weather-sunset'
+                text: 'Солнце и луна'
+                screen: 'sun_moon'
+                active: scr_mngr.current == 'sun_moon'
+                on_release: root.go('sun_moon')
 
             Widget:
                 size_hint_y: None

@@ -72,6 +72,7 @@
     height: dp(48)
     padding: dp(12), 0
     spacing: dp(12)
+    opacity: .55 if root.locked else 1
     canvas.before:
         Color:
             rgba: app.palette.nav_active if root.active else (0, 0, 0, 0)
@@ -95,6 +96,66 @@
         valign: 'middle'
         text_size: self.size
         shorten: True
+    Label:
+        text: root.subtitle
+        font_name: 'Manrope'
+        font_size: sp(10)
+        color: app.palette.muted
+        opacity: 1 if root.subtitle else 0
+        size_hint_x: None
+        width: self.texture_size[0] if root.subtitle else 0
+        valign: 'middle'
+        text_size: None, None
+    MDIcon:
+        icon: 'lock-outline'
+        font_size: sp(17)
+        theme_text_color: 'Custom'
+        text_color: app.palette.muted
+        opacity: 1 if root.locked else 0
+        size_hint_x: None
+        width: dp(18) if root.locked else 0
+        pos_hint: {'center_y': .5}
+
+<LoginButton>:
+    size_hint: None, None
+    size: dp(44), dp(44)
+    canvas.before:
+        Color:
+            rgba: app.palette.accent
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(14)]
+    MDIcon:
+        icon: root.icon
+        font_size: sp(22)
+        theme_text_color: 'Custom'
+        text_color: app.palette.accent_ink
+        pos_hint: {'center_x': .5, 'center_y': .5}
+    on_release:
+        if root.action: root.action()
+
+<PasswordField>:
+    size_hint_y: None
+    height: dp(58)
+    SeaField:
+        id: field
+        hint_text: root.hint_text
+        text: root.text
+        password: not root.visible
+        error: root.error
+        size_hint: 1, 1
+        height: root.height
+        padding: dp(14), dp(10), dp(48), dp(10)
+        on_text: root.text = self.text
+    MDIconButton:
+        icon: 'eye' if root.visible else 'eye-off'
+        theme_text_color: 'Custom'
+        text_color: app.palette.muted
+        pos_hint: {'right': .98, 'center_y': .5}
+        size_hint: None, None
+        size: dp(44), dp(44)
+        on_release: root.visible = not root.visible
 
 <SettingRow>:
     orientation: 'horizontal'
@@ -262,6 +323,32 @@
         track_color_active: app.palette.teal
         track_color_inactive: app.palette.surface_alt
         on_active: root.active = self.active
+
+<AstroStat>:
+    orientation: 'vertical'
+    spacing: dp(1)
+    size_hint: None, None
+    size: dp(78), dp(32)
+    Label:
+        text: root.label
+        font_name: 'Manrope'
+        font_size: sp(10)
+        color: app.palette.muted
+        size_hint_y: None
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: root.align
+        valign: 'middle'
+    Label:
+        text: root.value
+        font_name: 'ManropeSemiBold'
+        font_size: sp(10)
+        color: app.palette.text
+        size_hint_y: None
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: root.align
+        valign: 'middle'
 
 <MetricTile>:
     orientation: 'vertical'

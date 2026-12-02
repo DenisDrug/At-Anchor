@@ -1,0 +1,376 @@
+#:kivy 2.3.0
+
+<AuthLink@Button>:
+    background_normal: ''
+    background_color: 0, 0, 0, 0
+    font_name: 'ManropeSemiBold'
+    font_size: sp(13)
+    color: app.palette.teal
+    size_hint_y: None
+    height: dp(32)
+
+<AuthDivider@MDBoxLayout>:
+    orientation: 'horizontal'
+    size_hint_y: None
+    height: dp(28)
+    spacing: dp(10)
+    Widget:
+        canvas.before:
+            Color:
+                rgba: app.palette.border
+            Rectangle:
+                pos: self.x, self.center_y
+                size: self.width, dp(1)
+    Label:
+        text: 'или'
+        font_name: 'Manrope'
+        font_size: sp(12)
+        color: app.palette.muted
+        size_hint_x: None
+        width: dp(32)
+        halign: 'center'
+        valign: 'middle'
+        text_size: self.size
+    Widget:
+        canvas.before:
+            Color:
+                rgba: app.palette.border
+            Rectangle:
+                pos: self.x, self.center_y
+                size: self.width, dp(1)
+
+<AuthShell@MDBoxLayout>:
+    orientation: 'vertical'
+    canvas.before:
+        Color:
+            rgba: app.palette.bg
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+<AuthForm@MDBoxLayout>:
+    orientation: 'vertical'
+    size_hint_y: None
+    height: self.minimum_height
+    size_hint_x: None
+    width: min(app.root.width - dp(32), dp(520))
+    pos_hint: {'center_x': .5}
+    padding: 0, dp(4), 0, dp(28)
+    spacing: dp(10)
+
+<AuthLabel@Label>:
+    font_name: 'ManropeExtraBold'
+    font_size: sp(11)
+    color: app.palette.muted
+    size_hint_y: None
+    height: self.texture_size[1]
+    text_size: self.width, None
+    halign: 'left'
+    valign: 'middle'
+
+<AuthError@Label>:
+    text: ''
+    font_name: 'Manrope'
+    font_size: sp(12)
+    color: app.palette.danger
+    size_hint_y: None
+    height: self.texture_size[1] if self.text else 0
+    opacity: 1 if self.text else 0
+    text_size: self.width, None
+    halign: 'left'
+    valign: 'middle'
+
+<AuthFooter>:
+    orientation: 'horizontal'
+    size_hint: None, None
+    size: self.minimum_width, dp(34)
+    pos_hint: {'center_x': .5}
+    spacing: dp(2)
+    Label:
+        text: root.hint
+        font_name: 'Manrope'
+        font_size: sp(13)
+        color: app.palette.muted
+        size_hint_x: None
+        width: self.texture_size[0]
+        valign: 'middle'
+    AuthLink:
+        text: root.action_text
+        size_hint_x: None
+        width: self.texture_size[0] + dp(8)
+        on_release: root.action()
+
+<LoginScreen>:
+    AuthShell:
+        SeaTopBar:
+            title: 'Вход'
+            back: True
+            back_screen: 'settings'
+
+        MDScrollView:
+            AuthForm:
+                Label:
+                    text: 'Войдите, чтобы сохранять уловы и локации и менять место погоды.'
+                    font_name: 'Manrope'
+                    font_size: sp(13)
+                    color: app.palette.muted
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+                    valign: 'middle'
+
+                AuthLabel:
+                    text: 'EMAIL'
+                SeaField:
+                    id: email
+                    hint_text: 'name@mail.com'
+                    input_type: 'mail'
+
+                AuthLabel:
+                    text: 'ПАРОЛЬ'
+                PasswordField:
+                    id: password
+                    hint_text: 'Введите пароль'
+
+                AuthError:
+                    text: root.error_text
+
+                MDBoxLayout:
+                    orientation: 'horizontal'
+                    size_hint_y: None
+                    height: dp(32)
+                    Widget:
+                    AuthLink:
+                        text: 'Забыли пароль?'
+                        size_hint_x: None
+                        width: self.texture_size[0] + dp(8)
+                        on_release: root.forgot_password()
+
+                SeaButton:
+                    text: 'Войти'
+                    action: root.submit
+
+                AuthDivider:
+
+                SeaButton:
+                    text: 'Продолжить с Google'
+                    icon: 'google'
+                    filled: False
+                    action: root.google_login
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(4)
+
+                AuthFooter:
+                    hint: 'Нет аккаунта?'
+                    action_text: 'Зарегистрироваться'
+                    action: root.open_register
+
+<RegisterScreen>:
+    AuthShell:
+        SeaTopBar:
+            title: 'Регистрация'
+            back: True
+            back_screen: 'login'
+
+        MDScrollView:
+            AuthForm:
+                Label:
+                    text: 'Создайте аккаунт, чтобы уловы и локации сохранялись на устройстве.'
+                    font_name: 'Manrope'
+                    font_size: sp(13)
+                    color: app.palette.muted
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+                    valign: 'middle'
+
+                AuthLabel:
+                    text: 'ИМЯ'
+                SeaField:
+                    id: name
+                    hint_text: 'Введите имя'
+
+                AuthLabel:
+                    text: 'EMAIL'
+                SeaField:
+                    id: email
+                    hint_text: 'name@mail.com'
+                    input_type: 'mail'
+
+                AuthLabel:
+                    text: 'ПАРОЛЬ'
+                PasswordField:
+                    id: password
+                    hint_text: 'Минимум 8 символов'
+
+                AuthLabel:
+                    text: 'ПОВТОРИТЕ ПАРОЛЬ'
+                PasswordField:
+                    id: confirm
+                    hint_text: 'Повторите пароль'
+
+                AuthError:
+                    text: root.error_text
+
+                SeaButton:
+                    text: 'Создать аккаунт'
+                    action: root.submit
+
+                AuthDivider:
+
+                SeaButton:
+                    text: 'Регистрация через Google'
+                    icon: 'google'
+                    filled: False
+                    action: root.google_register
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(4)
+
+                AuthFooter:
+                    hint: 'Уже есть аккаунт?'
+                    action_text: 'Войти'
+                    action: root.open_login
+
+<ResetPasswordScreen>:
+    AuthShell:
+        SeaTopBar:
+            title: 'Восстановление пароля'
+            back: True
+            back_screen: 'login'
+
+        MDScrollView:
+            AuthForm:
+                MDBoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(10)
+                    opacity: 1 if root.stage == 'request' else 0
+                    disabled: root.stage != 'request'
+
+                    Label:
+                        text: 'Укажите email аккаунта. Мы отправим ссылку для создания нового пароля.'
+                        font_name: 'Manrope'
+                        font_size: sp(13)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    AuthLabel:
+                        text: 'EMAIL'
+                    SeaField:
+                        id: email
+                        hint_text: 'name@mail.com'
+                        input_type: 'mail'
+
+                    AuthError:
+                        text: root.error_text
+
+                    SeaButton:
+                        text: 'Отправить ссылку'
+                        action: root.request_link
+
+                    AuthFooter:
+                        hint: 'Вспомнили пароль?'
+                        action_text: 'Вернуться ко входу'
+                        action: root.back_to_login
+
+                MDBoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(12)
+                    opacity: 1 if root.stage == 'sent' else 0
+                    disabled: root.stage != 'sent'
+
+                    MDIcon:
+                        icon: 'email-check-outline'
+                        font_size: sp(44)
+                        theme_text_color: 'Custom'
+                        text_color: app.palette.teal
+                        size_hint_y: None
+                        height: dp(56)
+                        pos_hint: {'center_x': .5}
+
+                    Label:
+                        text: 'Ссылка отправлена'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(20)
+                        color: app.palette.text
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'center'
+                        valign: 'middle'
+
+                    Label:
+                        text: 'Если аккаунт с таким email существует, ссылка для сброса пароля уже готова. На этом устройстве она открывается кнопкой ниже.'
+                        font_name: 'Manrope'
+                        font_size: sp(13)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'center'
+                        valign: 'middle'
+
+                    SeaButton:
+                        text: 'Открыть ссылку'
+                        action: root.open_link
+
+                    AuthFooter:
+                        hint: 'Передумали?'
+                        action_text: 'Вернуться ко входу'
+                        action: root.back_to_login
+
+                MDBoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(10)
+                    opacity: 1 if root.stage == 'confirm' else 0
+                    disabled: root.stage != 'confirm'
+
+                    Label:
+                        text: 'Придумайте новый пароль для аккаунта.'
+                        font_name: 'Manrope'
+                        font_size: sp(13)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    AuthLabel:
+                        text: 'НОВЫЙ ПАРОЛЬ'
+                    PasswordField:
+                        id: password
+                        hint_text: 'Минимум 8 символов'
+
+                    AuthLabel:
+                        text: 'ПОВТОРИТЕ ПАРОЛЬ'
+                    PasswordField:
+                        id: confirm
+                        hint_text: 'Повторите пароль'
+
+                    AuthError:
+                        text: root.error_text
+
+                    SeaButton:
+                        text: 'Сохранить пароль'
+                        action: root.save_password
+
+                    AuthFooter:
+                        hint: 'Передумали?'
+                        action_text: 'Вернуться ко входу'
+                        action: root.back_to_login
