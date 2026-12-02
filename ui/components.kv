@@ -64,7 +64,7 @@
         disabled: not root.right_icon
         theme_text_color: 'Custom'
         text_color: app.palette.teal
-        on_release: root.right_action() if root.right_action else None
+        on_release: root.right_action()
 
 <NavItem>:
     orientation: 'horizontal'
@@ -119,6 +119,7 @@
 <LoginButton>:
     size_hint: None, None
     size: dp(44), dp(44)
+    on_release: root.action()
     canvas.before:
         Color:
             rgba: app.palette.accent
@@ -132,7 +133,6 @@
         theme_text_color: 'Custom'
         text_color: app.palette.accent_ink
         pos_hint: {'center_x': .5, 'center_y': .5}
-    on_release: root.action() if root.action else None
 
 <PasswordField>:
     size_hint_y: None
@@ -417,8 +417,7 @@
     height: dp(52)
     padding: dp(16), 0
     spacing: dp(8)
-    on_release:
-        if root.action: root.action()
+    on_release: root.action()
     canvas.before:
         Color:
             rgba: app.palette.accent if root.filled else (0, 0, 0, 0)
