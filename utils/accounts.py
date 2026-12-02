@@ -36,9 +36,9 @@ def _read() -> dict:
     try:
         data = json.loads(_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
+        data = {}
     if not isinstance(data, dict):
-        return {}
+        data = {}
     if not isinstance(data.get("accounts"), dict):
         data["accounts"] = {}
     return data
