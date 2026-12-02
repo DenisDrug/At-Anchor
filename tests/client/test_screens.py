@@ -39,6 +39,8 @@ KV_FILES = (
     "ui/settings.kv",
     "ui/units.kv",
     "ui/notifications.kv",
+    "ui/auth.kv",
+    "ui/sun_moon.kv",
 )
 
 
@@ -119,6 +121,10 @@ class ScreenTestCase(unittest.TestCase):
                 "settings",
                 "units",
                 "notifications",
+                "login",
+                "register",
+                "reset_password",
+                "sun_moon",
             },
         )
         self.assertIn("nav_drawer", self.root.ids)
