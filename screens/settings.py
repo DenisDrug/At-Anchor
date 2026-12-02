@@ -1,120 +1,102 @@
+"""Пользовательские настройки: оформление и профиль.
+
+Технические параметры (ключ OpenWeatherMap, адрес backend, токен) сюда не
+выводятся. Ключ погоды берётся из окружения или приватного файла, адрес
+backend — из окружения или приватного конфигурационного файла.
+"""
+
+import shutil
+from pathlib import Path
+
+from kivy.app import App
+from kivy.properties import StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
+from plyer import filechooser
 
-from utils.db import note_count, pending_notes
-from utils.preferences import (
-    auto_sync_enabled,
-    backend_token,
-    backend_url,
-    save_auto_sync,
-    save_backend,
-)
-from utils.sync_runner import sync_async
-from utils.weather_api import api_key_source, clear_api_key, save_api_key
+from utils import preferences
+
+_AVATAR_SUFFIXES = {".png", ".jpg", ".jpeg"}
 
 
 class SettingsScreen(Screen):
-    """Настройки: ключ OpenWeatherMap и подключение к backend."""
-
-    _updating_auto_sync = False
+    avatar_source = StringProperty("")
+    _updating_theme = False
 
     def on_pre_enter(self, *args):
-        self.ids.server_input.text = backend_url()
-        self.ids.token_input.text = backend_token()
-        # Программная установка чекбокса не должна сохранять настройку
+        # Программная установка переключателя не должна сохранять настройку
         # и показывать toast — это делает только действие пользователя.
-        self._updating_auto_sync = True
+        self._updating_theme = True
         try:
-            self.ids.auto_sync.active = auto_sync_enabled()
+            self.ids.dark_theme.active = preferences.dark_theme_enabled()
         finally:
-            self._updating_auto_sync = False
-        self._refresh_status()
+            self._updating_theme = False
 
-    def _refresh_status(self):
-        source = api_key_source()
-        self.ids.key_status.text = (
-            f"Ключ задан: {source}" if source else "Ключ не задан"
+        path = preferences.avatar_path()
+        self.avatar_source = path if path and Path(path).is_file() else ""
+        self._refresh_avatar_status()
+
+    def _refresh_avatar_status(self):
+        self.ids.avatar_status.text = (
+            "Аватар выбран" if self.avatar_source else "Аватар не выбран"
         )
 
-        url = backend_url()
-        if url:
-            self.ids.server_status.text = (
-                f"Сервер: {url}\n"
-                f"Заметок локально: {note_count()}, "
-                f"не отправлено: {len(pending_notes())}"
-            )
-        else:
-            self.ids.server_status.text = (
-                "Сервер не настроен — заметки хранятся только на устройстве"
-            )
-
     # ------------------------------------------------------------------
-    # OpenWeatherMap
+    # Оформление
     # ------------------------------------------------------------------
-    def save_key(self):
-        key = self.ids.key_input.text.strip()
-        if not key:
-            toast("Введите ключ OpenWeatherMap")
+    def toggle_theme(self, active):
+        if self._updating_theme:
             return
+        preferences.save_dark_theme(bool(active))
+        app = App.get_running_app()
+        if app is not None:
+            app.theme_cls.theme_style = "Dark" if active else "Light"
+        toast("Тёмная тема включена" if active else "Светлая тема включена")
 
+    # ------------------------------------------------------------------
+    # Профиль
+    # ------------------------------------------------------------------
+    def choose_avatar(self):
         try:
-            save_api_key(key)
-        except (OSError, ValueError) as exc:
-            toast(f"Не удалось сохранить ключ: {exc}")
+            filechooser.open_file(
+                on_selection=self._set_avatar,
+                filters=[("Изображения", "*.png", "*.jpg", "*.jpeg")],
+            )
+        except Exception as exc:
+            toast(f"Выбор файла недоступен: {exc}")
+
+    def _set_avatar(self, selection):
+        if not selection:
             return
 
-        self.ids.key_input.text = ""
-        self._refresh_status()
-        toast("Ключ сохранён")
-
-    def clear_key(self):
-        if clear_api_key():
-            toast("Ключ из настроек удалён")
-        else:
-            toast("В настройках нет сохранённого ключа")
-        self._refresh_status()
-
-    # ------------------------------------------------------------------
-    # Backend
-    # ------------------------------------------------------------------
-    def save_server(self):
-        url = self.ids.server_input.text.strip().rstrip("/")
-        if url and not url.startswith(("http://", "https://")):
-            toast("Адрес должен начинаться с http:// или https://")
+        source = Path(selection[0])
+        if not source.is_file():
+            toast("Файл не найден")
             return
 
+        suffix = source.suffix.lower()
+        if suffix not in _AVATAR_SUFFIXES:
+            suffix = ".jpg"
+
+        media = preferences.user_data_dir() / "media"
+        media.mkdir(parents=True, exist_ok=True)
+        destination = media / f"avatar{suffix}"
         try:
-            save_backend(url, self.ids.token_input.text)
+            shutil.copy2(source, destination)
+            for old in media.glob("avatar.*"):
+                if old != destination:
+                    old.unlink(missing_ok=True)
         except OSError as exc:
-            toast(f"Не удалось сохранить адрес: {exc}")
+            toast(f"Не удалось сохранить аватар: {exc}")
             return
 
-        self._refresh_status()
-        toast("Настройки сервера сохранены" if url else "Сервер отключён")
+        preferences.save_avatar_path(str(destination))
+        self.avatar_source = str(destination)
+        self._refresh_avatar_status()
+        toast("Аватар обновлён")
 
-    def toggle_auto_sync(self, active):
-        if self._updating_auto_sync:
-            return
-        save_auto_sync(bool(active))
-        toast("Автосинхронизация включена" if active else "Автосинхронизация выключена")
-
-    def sync_now(self):
-        if not backend_url():
-            toast("Сначала задайте адрес сервера")
-            return
-        if not sync_async(callback=self._sync_finished):
-            toast("Синхронизация уже идёт")
-            return
-        self.ids.sync_status.text = "Синхронизация…"
-
-    def _sync_finished(self, error, result):
-        if error:
-            message = f"Ошибка синхронизации: {error}"
-            self.ids.sync_status.text = message
-            toast(message)
-            return
-
-        text = f"Отправлено: {result['pushed']}, всего на сервере: {result['pulled']}"
-        self.ids.sync_status.text = text
-        self._refresh_status()
-        toast("Синхронизировано")
+    def clear_avatar(self):
+        preferences.save_avatar_path("")
+        self.avatar_source = ""
+        self._refresh_avatar_status()
+        toast("Аватар удалён")

@@ -3,6 +3,7 @@
 Kivy/KivyMD требуют окна; в CI тесты запускаются под xvfb-run.
 """
 
+import base64
 import importlib
 import os
 import sys
@@ -146,29 +147,60 @@ class ScreenTestCase(unittest.TestCase):
         self.assertIn("2 шт.", text)
         self.assertIn("3.75 кг", text)
 
-    def test_settings_toggle_and_manual_sync(self):
+    def test_settings_has_no_technical_controls(self):
+        settings = self.screens.get_screen("settings")
+        for key in (
+            "key_input",
+            "server_input",
+            "token_input",
+            "sync_status",
+            "auto_sync",
+        ):
+            self.assertNotIn(key, settings.ids)
+
+    def test_settings_toggles_theme(self):
         settings = self.screens.get_screen("settings")
 
-        settings.toggle_auto_sync(False)
-        self.assertFalse(preferences.auto_sync_enabled())
-        preferences.save_backend("http://example.test:8010")
+        settings.toggle_theme(True)
+        self.assertTrue(preferences.dark_theme_enabled())
+        self.assertEqual(self.app.theme_cls.theme_style, "Dark")
 
-        with mock.patch.object(settings_screen, "sync_async", return_value=True) as sync:
-            settings.sync_now()
+        settings.toggle_theme(False)
+        self.assertFalse(preferences.dark_theme_enabled())
+        self.assertEqual(self.app.theme_cls.theme_style, "Light")
 
-        sync.assert_called_once()
-        self.assertEqual(settings.ids.sync_status.text, "Синхронизация…")
-
-    def test_entering_settings_does_not_rewrite_auto_sync(self):
+    def test_entering_settings_does_not_rewrite_theme(self):
         settings = self.screens.get_screen("settings")
-        with mock.patch.object(settings_screen, "save_auto_sync") as save:
+        settings.ids.dark_theme.active = True
+        preferences.save_dark_theme(False)
+
+        with mock.patch.object(
+            settings_screen.preferences, "save_dark_theme"
+        ) as save:
             settings.on_pre_enter()
         save.assert_not_called()
 
-    def test_settings_reports_sync_result(self):
+    def test_settings_saves_and_clears_avatar(self):
+        source = Path(self.tmp.name) / "avatar.png"
+        source.write_bytes(
+            base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l"
+                "EQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII="
+            )
+        )
+
         settings = self.screens.get_screen("settings")
-        settings._sync_finished(None, {"pushed": 1, "pulled": 2})
-        self.assertIn("Отправлено: 1", settings.ids.sync_status.text)
+        settings._set_avatar([str(source)])
+
+        saved = Path(preferences.avatar_path())
+        self.assertTrue(saved.is_file())
+        self.assertEqual(saved.parent, Path(self.tmp.name) / "media")
+        self.assertEqual(settings.avatar_source, str(saved))
+        self.assertEqual(settings.ids.avatar_status.text, "Аватар выбран")
+
+        settings.clear_avatar()
+        self.assertEqual(preferences.avatar_path(), "")
+        self.assertEqual(settings.ids.avatar_status.text, "Аватар не выбран")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,8 @@
-"""Приватные настройки клиента: адрес backend и токен доступа."""
+"""Приватные настройки клиента.
+
+Пользовательские: тёмная тема и аватар. Технические: адрес backend и токен
+доступа (в интерфейс не выводятся, задаются окружением или файлом).
+"""
 
 import json
 import os
@@ -51,16 +55,44 @@ def _write_private(path: pathlib.Path, payload: dict) -> None:
         raise
 
 
+def _client_settings() -> dict:
+    return _read(user_data_dir() / _CLIENT_FILE_NAME)
+
+
+def _save_client_settings(settings: dict) -> None:
+    _write_private(user_data_dir() / _CLIENT_FILE_NAME, settings)
+
+
 def auto_sync_enabled() -> bool:
     """Автосинхронизация после сохранения включена по умолчанию."""
-    return bool(_read(user_data_dir() / _CLIENT_FILE_NAME).get("auto_sync", True))
+    return bool(_client_settings().get("auto_sync", True))
 
 
 def save_auto_sync(enabled: bool) -> None:
-    path = user_data_dir() / _CLIENT_FILE_NAME
-    settings = _read(path)
+    settings = _client_settings()
     settings["auto_sync"] = bool(enabled)
-    _write_private(path, settings)
+    _save_client_settings(settings)
+
+
+def dark_theme_enabled() -> bool:
+    """Тёмная тема выключена по умолчанию."""
+    return bool(_client_settings().get("dark_theme", False))
+
+
+def save_dark_theme(enabled: bool) -> None:
+    settings = _client_settings()
+    settings["dark_theme"] = bool(enabled)
+    _save_client_settings(settings)
+
+
+def avatar_path() -> str:
+    return str(_client_settings().get("avatar", "") or "")
+
+
+def save_avatar_path(path: str) -> None:
+    settings = _client_settings()
+    settings["avatar"] = path
+    _save_client_settings(settings)
 
 
 def backend_url() -> str:

@@ -116,7 +116,7 @@ class AddNoteScreen(Screen):
     # ------------------------------------------------------------------
     def grab_weather(self):
         if not has_api_key():
-            toast("Ключ OpenWeatherMap не задан. Откройте «Настройки».")
+            toast("Ключ OpenWeatherMap не задан")
             return
 
         if gps is None:

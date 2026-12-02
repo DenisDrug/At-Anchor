@@ -29,7 +29,7 @@ class WeatherScreen(Screen):
         if not has_api_key():
             self._show_message(
                 "Ключ OpenWeatherMap не задан",
-                "Откройте раздел «Настройки» и сохраните ключ.",
+                "Погода недоступна: ключ не настроен на устройстве.",
             )
             return
 

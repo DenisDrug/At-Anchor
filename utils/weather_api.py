@@ -6,7 +6,7 @@
 
 1. переменная окружения OWM_API_KEY;
 2. файл, указанный в OWM_KEY_FILE;
-3. файл, сохранённый на экране «Настройки» (приватный каталог приложения);
+3. приватный файл в каталоге приложения (для доставки ключа на устройство);
 4. файл ~/.owm_key в домашнем каталоге.
 
 Ключ не должен храниться в репозитории или попадать в сборку APK.
@@ -95,7 +95,7 @@ def api_key_source() -> str | None:
 
     app_path = _app_key_path()
     if app_path is not None and _read_key(app_path):
-        return "настройки приложения"
+        return "приватный файл приложения"
 
     home_path = _home_key_path()
     if _read_key(home_path):
@@ -105,7 +105,7 @@ def api_key_source() -> str | None:
 
 
 def has_api_key() -> bool:
-    """Есть ли ключ в окружении, файле или настройках приложения."""
+    """Есть ли ключ в окружении или приватном файле."""
     return _load_api_key() is not None
 
 
@@ -129,7 +129,7 @@ def save_api_key(key: str) -> Path:
 
 
 def clear_api_key() -> bool:
-    """Удалить ключ, сохранённый настройками приложения. Окружение не трогаем."""
+    """Удалить ключ из приватного файла приложения. Окружение не трогаем."""
     path = _app_key_path()
     if path is None:
         return False
@@ -146,8 +146,8 @@ def _require_key(api_key: str | None = None) -> str:
     key = api_key or _load_api_key()
     if not key:
         raise RuntimeError(
-            "Ключ OpenWeatherMap не задан. Укажите его в «Настройках» приложения, "
-            "в переменной окружения OWM_API_KEY, в OWM_KEY_FILE или в ~/.owm_key."
+            "Ключ OpenWeatherMap не задан. Укажите его в переменной окружения "
+            "OWM_API_KEY, в OWM_KEY_FILE или в ~/.owm_key."
         )
     return key
 

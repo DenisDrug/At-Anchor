@@ -43,7 +43,7 @@ def _to_payload(note: dict) -> dict:
 def sync_notes() -> dict[str, int]:
     """Отправляет несинхронизированные заметки и применяет ответ сервера."""
     if not backend_url():
-        raise SyncError("Адрес сервера не задан. Откройте «Настройки».")
+        raise SyncError("Адрес сервера не задан")
 
     outgoing = [_to_payload(note) for note in pending_notes()]
     data = api.sync_notes(outgoing)
