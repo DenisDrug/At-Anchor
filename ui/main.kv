@@ -1,6 +1,12 @@
 #:kivy 2.3.0
 
 <RootLayout>:
+    canvas.before:
+        Color:
+            rgba: app.palette.bg
+        Rectangle:
+            pos: self.pos
+            size: self.size
 
     # ---------- центральная область ----------
     ScreenManager:
@@ -16,41 +22,131 @@
             name: 'fishcal'
         SettingsScreen:
             name: 'settings'
+        UnitsScreen:
+            name: 'units'
+        NotificationsScreen:
+            name: 'notifications'
 
-    # ---------- боковая панель (выдвигается гамбургером) ----------
+    # ---------- боковая панель ----------
     MDNavigationDrawer:
         id: nav_drawer
+        width: dp(286)
+        md_bg_color: app.palette.bg
+        radius: (0, dp(24), dp(24), 0)
 
-        MDNavigationDrawerMenu:
-            MDNavigationDrawerLabel:
-                text: 'На Якоре'
+        MDBoxLayout:
+            orientation: 'vertical'
+            padding: dp(14), dp(18), dp(14), dp(14)
+            spacing: dp(4)
+            canvas.before:
+                Color:
+                    rgba: app.palette.bg
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
 
-            MDNavigationDrawerItem:
-                text: 'Добавить заметку'
-                on_release:
-                    scr_mngr.current = 'add'
-                    nav_drawer.set_state('close')
+            MDBoxLayout:
+                orientation: 'horizontal'
+                size_hint_y: None
+                height: dp(56)
+                spacing: dp(12)
+                padding: dp(6), 0
 
-            MDNavigationDrawerItem:
-                text: 'Архив заметок'
-                on_release:
-                    scr_mngr.current = 'archive'
-                    nav_drawer.set_state('close')
+                MDBoxLayout:
+                    size_hint: None, None
+                    size: dp(42), dp(42)
+                    pos_hint: {'center_y': .5}
+                    canvas.before:
+                        Color:
+                            rgba: app.palette.surface_alt
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(13)]
+                    MDIcon:
+                        icon: 'anchor'
+                        font_size: sp(24)
+                        theme_text_color: 'Custom'
+                        text_color: app.palette.accent
+                        pos_hint: {'center_x': .5, 'center_y': .5}
 
-            MDNavigationDrawerItem:
+                Label:
+                    text: 'at-anchor'
+                    font_name: 'ManropeExtraBold'
+                    font_size: sp(22)
+                    color: app.palette.text
+                    valign: 'middle'
+                    text_size: self.size
+
+            Widget:
+                size_hint_y: None
+                height: dp(14)
+
+            SectionLabel:
+                text: 'ДНЕВНИК'
+
+            NavItem:
+                icon: 'plus-circle'
+                text: 'Добавить улов'
+                screen: 'add'
+                active: scr_mngr.current == 'add'
+                on_release: app.root.go('add')
+
+            NavItem:
+                icon: 'fish'
+                text: 'Уловы'
+                screen: 'archive'
+                active: scr_mngr.current == 'archive'
+                on_release: app.root.go('archive')
+
+            Widget:
+                size_hint_y: None
+                height: dp(10)
+
+            SectionLabel:
+                text: 'ПРОГНОЗЫ'
+
+            NavItem:
+                icon: 'chart-line'
+                text: 'Активность рыбы'
+                screen: 'fishcal'
+                active: scr_mngr.current == 'fishcal'
+                on_release: app.root.go('fishcal')
+
+            NavItem:
+                icon: 'weather-partly-cloudy'
                 text: 'Погода'
-                on_release:
-                    scr_mngr.current = 'weather'
-                    nav_drawer.set_state('close')
+                screen: 'weather'
+                active: scr_mngr.current == 'weather'
+                on_release: app.root.go('weather')
 
-            MDNavigationDrawerItem:
-                text: 'Календарь рыбака'
-                on_release:
-                    scr_mngr.current = 'fishcal'
-                    nav_drawer.set_state('close')
+            Widget:
+                size_hint_y: None
+                height: dp(10)
 
-            MDNavigationDrawerItem:
+            SectionLabel:
+                text: 'ЕЩЁ'
+
+            NavItem:
+                icon: 'cog'
                 text: 'Настройки'
-                on_release:
-                    scr_mngr.current = 'settings'
-                    nav_drawer.set_state('close')
+                screen: 'settings'
+                active: scr_mngr.current == 'settings'
+                on_release: app.root.go('settings')
+
+            NavItem:
+                icon: 'information'
+                text: 'Описание'
+                on_release: app.root.show_about()
+
+            Widget:
+
+            Label:
+                text: 'Версия 0.2 · офлайн-дневник'
+                font_name: 'Manrope'
+                font_size: sp(11)
+                color: app.palette.muted
+                size_hint_y: None
+                height: self.texture_size[1]
+                text_size: self.width, None
+                halign: 'left'

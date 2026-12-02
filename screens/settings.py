@@ -9,18 +9,24 @@ import shutil
 from pathlib import Path
 
 from kivy.app import App
+from kivy.core.window import Window
 from kivy.properties import StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 from plyer import filechooser
 
 from utils import preferences
+from utils import units as unit_utils
+from utils.sync_runner import sync_async
+from utils.theme import palette
 
 _AVATAR_SUFFIXES = {".png", ".jpg", ".jpeg"}
 
 
 class SettingsScreen(Screen):
     avatar_source = StringProperty("")
+    units_summary = StringProperty("")
+    notifications_summary = StringProperty("")
     _updating_theme = False
 
     def on_pre_enter(self, *args):
@@ -35,11 +41,49 @@ class SettingsScreen(Screen):
         path = preferences.avatar_path()
         self.avatar_source = path if path and Path(path).is_file() else ""
         self._refresh_avatar_status()
+        self._refresh_summaries()
+
+    def _refresh_summaries(self):
+        self.units_summary = unit_utils.summary(preferences.units())
+        settings = preferences.notifications()
+        if settings.get("fish_activity"):
+            self.notifications_summary = (
+                f"Активность рыбы · {settings.get('time', '17:00')}"
+            )
+        else:
+            self.notifications_summary = "Выключены"
 
     def _refresh_avatar_status(self):
         self.ids.avatar_status.text = (
             "Аватар выбран" if self.avatar_source else "Аватар не выбран"
         )
+
+    # ------------------------------------------------------------------
+    # Переходы
+    # ------------------------------------------------------------------
+    def go_units(self):
+        self.manager.current = "units"
+
+    def go_notifications(self):
+        self.manager.current = "notifications"
+
+    def sync_now(self):
+        if not preferences.backend_url():
+            toast("Синхронизация недоступна: сервер не настроен")
+            return
+        if not sync_async(self._sync_finished):
+            toast("Синхронизация уже выполняется")
+            return
+        toast("Синхронизация…")
+
+    @staticmethod
+    def _sync_finished(error, result):
+        if error is not None:
+            toast(f"Не удалось синхронизировать: {error}")
+            return
+        pushed = int((result or {}).get("pushed") or 0)
+        pulled = int((result or {}).get("pulled") or 0)
+        toast(f"Готово: отправлено {pushed}, получено {pulled}")
 
     # ------------------------------------------------------------------
     # Оформление
@@ -51,6 +95,8 @@ class SettingsScreen(Screen):
         app = App.get_running_app()
         if app is not None:
             app.theme_cls.theme_style = "Dark" if active else "Light"
+            palette.apply(bool(active))
+            Window.clearcolor = palette.bg
         toast("Тёмная тема включена" if active else "Светлая тема включена")
 
     # ------------------------------------------------------------------

@@ -33,6 +33,7 @@ def _to_payload(note: dict) -> dict:
         "description": note["description"] or "",
         "fish": note["fish"] or "",
         "fish_count": int(note["fish_count"] or 0),
+        "length_cm": float(note["length_cm"] or 0.0),
         "weight_kg": float(note["weight_kg"] or 0.0),
         "photo": note["photo"] or "",
         "video": note["video"] or "",

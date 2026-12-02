@@ -1,8 +1,11 @@
 # utils/weather_api.py
 """
-Модуль-обёртка над REST-API OpenWeatherMap.
+Модуль-обёртка над погодой.
 
-Ключ ищется в следующем порядке:
+Если задан адрес backend, погода запрашивается через серверный прокси
+``/api/v1/weather``: ключ OpenWeatherMap хранится только на сервере и не
+попадает в APK. Без backend используется прямой запрос к OWM; тогда ключ
+ищется в следующем порядке:
 
 1. переменная окружения OWM_API_KEY;
 2. файл, указанный в OWM_KEY_FILE;
@@ -20,9 +23,12 @@ from typing import Any, Dict
 
 import requests
 
+from utils import api, preferences
+
 APP_KEY_FILENAME = "owm_key.txt"
 HOME_KEY_FILENAME = ".owm_key"
 OWM_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
+OWM_FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
 
 
 def _app_key_path() -> Path | None:
@@ -104,9 +110,14 @@ def api_key_source() -> str | None:
     return None
 
 
+def weather_configured() -> bool:
+    """Погода доступна через backend или через локальный ключ."""
+    return bool(preferences.backend_url()) or _load_api_key() is not None
+
+
 def has_api_key() -> bool:
-    """Есть ли ключ в окружении или приватном файле."""
-    return _load_api_key() is not None
+    """Совместимый псевдоним: настроен ли источник погоды."""
+    return weather_configured()
 
 
 def save_api_key(key: str) -> Path:
@@ -171,9 +182,13 @@ def current_weather(
     :param units: 'metric', 'imperial' или 'standard'
     :param api_key: можно передать ключ явно; иначе берётся из окружения/файла
     :param timeout: таймаут запроса в секундах
-    :raises RuntimeError: если ключ не задан
+    :raises RuntimeError: если ключ не задан и backend не подключён
     :raises requests.RequestException: проблемы сети/HTTP-статус≠200
+    :raises utils.api.ApiError: ошибка серверного прокси
     """
+    if api_key is None and preferences.backend_url():
+        return api.weather(lat, lon, lang=lang, units=units)
+
     key = _require_key(api_key)
 
     response = requests.get(
@@ -191,6 +206,36 @@ def current_weather(
     return response.json()  # type: ignore[no-any-return]
 
 
+def forecast(
+    lat: float,
+    lon: float,
+    lang: str = "ru",
+    units: str = "metric",
+    cnt: int = 40,
+    api_key: str | None = None,
+    timeout: int = 5,
+) -> Dict[str, Any]:
+    """Прогноз на 5 дней; ключ остаётся на сервере при подключённом backend."""
+    if api_key is None and preferences.backend_url():
+        return api.forecast(lat, lon, lang=lang, units=units, cnt=cnt)
+
+    key = _require_key(api_key)
+    response = requests.get(
+        OWM_FORECAST_URL,
+        params={
+            "lat": lat,
+            "lon": lon,
+            "appid": key,
+            "units": units,
+            "lang": lang,
+            "cnt": cnt,
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return response.json()  # type: ignore[no-any-return]
+
+
 def weather_by_city_id(
     city_id: int,
     lang: str = "ru",
@@ -198,9 +243,7 @@ def weather_by_city_id(
     api_key: str | None = None,
     timeout: int = 5,
 ) -> Dict[str, Any]:
-    """
-    Запрос погоды по ID города (fallback, когда нет GPS).
-    """
+    """Запрос погоды по ID города (fallback, когда нет GPS)."""
     key = _require_key(api_key)
 
     response = requests.get(

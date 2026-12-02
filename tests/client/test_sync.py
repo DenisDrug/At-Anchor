@@ -57,6 +57,24 @@ class SyncTestCase(unittest.TestCase):
         preferences.save_backend("", "")
         self.assertEqual(preferences.backend_url(), "")
 
+    def test_build_default_backend_is_used_last(self):
+        with mock.patch.object(
+            preferences, "DEFAULT_BACKEND_URL", "https://api.example.com/"
+        ):
+            self.assertEqual(
+                preferences.backend_url(), "https://api.example.com"
+            )
+
+            preferences.save_backend("http://192.168.1.10:8010")
+            self.assertEqual(
+                preferences.backend_url(), "http://192.168.1.10:8010"
+            )
+
+            os.environ["DIARY_API_URL"] = "http://127.0.0.1:8010/"
+            self.assertEqual(
+                preferences.backend_url(), "http://127.0.0.1:8010"
+            )
+
     def test_sync_pushes_pending_and_applies_server_notes(self):
         first = db.add_note(date="2026-12-01", time="07:30", location="Сенеж")
         db.add_note(date="2026-12-02", time="08:00", location="Сестра")

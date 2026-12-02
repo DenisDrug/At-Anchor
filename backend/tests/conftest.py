@@ -50,6 +50,7 @@ def note_payload() -> dict:
         "description": "Две поклёвки",
         "fish": "Щука",
         "fish_count": 2,
+        "length_cm": 45,
         "weight_kg": 3.75,
         "photo": "",
         "video": "",

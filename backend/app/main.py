@@ -1,6 +1,7 @@
 from secrets import compare_digest
-from typing import Annotated
+from typing import Annotated, Any
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -11,6 +12,9 @@ from app.models import Note
 from app.schemas import NoteIn, NoteOut, SyncRequest, SyncResponse
 
 app = FastAPI(title="At Anchor API", version="0.1.0")
+
+OWM_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
+OWM_FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
 
 
 def verify_token(
@@ -37,6 +41,78 @@ router = APIRouter(prefix="/api/v1", dependencies=[Depends(verify_token)])
 def health(session: SessionDep) -> dict[str, str]:
     session.execute(text("SELECT 1"))
     return {"status": "ok"}
+
+
+def _owm_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Запрос к OpenWeatherMap; ключ добавляется только на сервере."""
+    key = settings.owm_api_key.strip()
+    if not key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Weather service is not configured",
+        )
+
+    try:
+        response = httpx.get(
+            url,
+            params={**params, "appid": key},
+            timeout=10.0,
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Weather service is unavailable",
+        ) from exc
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Weather service returned invalid JSON",
+        ) from exc
+    if not isinstance(data, dict):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Weather service returned invalid data",
+        )
+    return data
+
+
+@router.get("/weather")
+def weather(
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+    lang: Annotated[str, Query(min_length=2, max_length=8)] = "ru",
+    units: Annotated[str, Query(pattern="^(metric|imperial|standard)$")] = "metric",
+) -> dict[str, Any]:
+    """Прокси OpenWeatherMap: ключ остаётся на сервере, не в APK."""
+    return _owm_json(
+        OWM_WEATHER_URL,
+        {"lat": lat, "lon": lon, "units": units, "lang": lang},
+    )
+
+
+@router.get("/forecast")
+def forecast(
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+    lang: Annotated[str, Query(min_length=2, max_length=8)] = "ru",
+    units: Annotated[str, Query(pattern="^(metric|imperial|standard)$")] = "metric",
+    cnt: Annotated[int, Query(ge=1, le=40)] = 40,
+) -> dict[str, Any]:
+    """Почасовой прогноз на 5 дней через серверный прокси."""
+    return _owm_json(
+        OWM_FORECAST_URL,
+        {
+            "lat": lat,
+            "lon": lon,
+            "units": units,
+            "lang": lang,
+            "cnt": cnt,
+        },
+    )
 
 
 def _upsert(session: Session, payload: NoteIn) -> Note:

@@ -1,0 +1,92 @@
+#:kivy 2.3.0
+
+<NotificationsScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        SeaTopBar:
+            title: 'Уведомления'
+            back: True
+            back_screen: 'settings'
+
+        MDScrollView:
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(10)
+
+                SectionLabel:
+                    text: 'АКТИВНОСТЬ РЫБЫ'
+
+                SeaCard:
+                    padding: dp(6)
+                    spacing: 0
+
+                    SwitchRow:
+                        id: fish_activity
+                        icon: 'fish'
+                        title: 'Активность рыбы'
+                        subtitle: 'Сообщить, когда активность рыбы будет самой высокой'
+                        on_active: root.toggle('fish_activity', self.active)
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(6)
+
+                SectionLabel:
+                    text: 'РАСПИСАНИЕ'
+
+                SeaCard:
+                    padding: dp(6)
+                    spacing: 0
+
+                    ValueRow:
+                        id: days_value
+                        title: 'Когда'
+                        on_release: root.open_days(self)
+
+                    ValueRow:
+                        id: time_value
+                        title: 'Время уведомления'
+                        on_release: root.open_time()
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(6)
+
+                SectionLabel:
+                    text: 'СИГНАЛ'
+
+                SeaCard:
+                    padding: dp(6)
+                    spacing: 0
+
+                    SwitchRow:
+                        id: sound
+                        icon: 'volume-high'
+                        title: 'Звук'
+                        on_active: root.toggle('sound', self.active)
+
+                    SwitchRow:
+                        id: vibration
+                        icon: 'vibrate'
+                        title: 'Вибрировать'
+                        on_active: root.toggle('vibration', self.active)
+
+                Label:
+                    text: 'Напоминание сработает, пока приложение открыто.'
+                    font_name: 'Manrope'
+                    font_size: sp(12)
+                    color: app.palette.muted
+                    text_size: self.width, None
+                    size_hint_y: None
+                    height: self.texture_size[1] + dp(16)
+                    padding: dp(4), dp(12)

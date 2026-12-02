@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     )
     # Если пусто, API доступен без авторизации (только для локальной сети).
     api_token: str = ""
+    # Ключ OpenWeatherMap хранится только на сервере и не попадает в APK.
+    owm_api_key: str = ""
 
 
 settings = Settings()

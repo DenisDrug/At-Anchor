@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS notes (
     date TEXT, time TEXT, location TEXT,
     tackle TEXT, bait TEXT, groundbait TEXT,
     description TEXT, fish TEXT, fish_count INTEGER DEFAULT 0,
-    weight_kg REAL DEFAULT 0, photo TEXT, video TEXT,
+    length_cm REAL DEFAULT 0, weight_kg REAL DEFAULT 0,
+    photo TEXT, video TEXT,
     weather_json TEXT,
     client_id TEXT,
     synced INTEGER NOT NULL DEFAULT 0,
@@ -60,6 +61,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE notes ADD COLUMN fish TEXT DEFAULT ''")
     if "fish_count" not in columns:
         conn.execute("ALTER TABLE notes ADD COLUMN fish_count INTEGER DEFAULT 0")
+    if "length_cm" not in columns:
+        conn.execute("ALTER TABLE notes ADD COLUMN length_cm REAL DEFAULT 0")
     if "weight_kg" not in columns:
         conn.execute("ALTER TABLE notes ADD COLUMN weight_kg REAL DEFAULT 0")
 
@@ -77,6 +80,7 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE notes SET created_at = ? WHERE created_at IS NULL", (_utcnow(),))
     conn.execute("UPDATE notes SET fish = '' WHERE fish IS NULL")
     conn.execute("UPDATE notes SET fish_count = 0 WHERE fish_count IS NULL")
+    conn.execute("UPDATE notes SET length_cm = 0 WHERE length_cm IS NULL")
     conn.execute("UPDATE notes SET weight_kg = 0 WHERE weight_kg IS NULL")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS ix_notes_client_id ON notes(client_id)"
@@ -100,6 +104,7 @@ def add_note(
     description: str = "",
     fish: str = "",
     fish_count: int = 0,
+    length_cm: float = 0.0,
     weight_kg: float = 0.0,
     photo: str = "",
     video: str = "",
@@ -113,10 +118,10 @@ def add_note(
             """
             INSERT INTO notes (
                 date, time, location, tackle, bait, groundbait,
-                description, fish, fish_count, weight_kg,
+                description, fish, fish_count, length_cm, weight_kg,
                 photo, video, weather_json,
                 client_id, synced, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
             """,
             (
                 date,
@@ -128,6 +133,7 @@ def add_note(
                 description,
                 fish,
                 int(fish_count or 0),
+                float(length_cm or 0.0),
                 float(weight_kg or 0.0),
                 photo,
                 video,
@@ -190,6 +196,7 @@ def apply_server_notes(notes: list[dict]) -> None:
                 note.get("description") or "",
                 note.get("fish") or "",
                 int(note.get("fish_count") or 0),
+                float(note.get("length_cm") or 0.0),
                 float(note.get("weight_kg") or 0.0),
                 note.get("photo") or "",
                 note.get("video") or "",
@@ -203,7 +210,7 @@ def apply_server_notes(notes: list[dict]) -> None:
                 UPDATE notes SET
                     date = ?, time = ?, location = ?, tackle = ?, bait = ?,
                     groundbait = ?, description = ?, fish = ?, fish_count = ?,
-                    weight_kg = ?, photo = ?, video = ?,
+                    length_cm = ?, weight_kg = ?, photo = ?, video = ?,
                     weather_json = ?, created_at = ?, synced = 1
                 WHERE client_id = ?
                 """,
@@ -214,10 +221,10 @@ def apply_server_notes(notes: list[dict]) -> None:
                     """
                     INSERT INTO notes (
                         date, time, location, tackle, bait, groundbait,
-                        description, fish, fish_count, weight_kg,
+                        description, fish, fish_count, length_cm, weight_kg,
                         photo, video, weather_json,
                         created_at, client_id, synced
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                     """,
                     values,
                 )
@@ -227,3 +234,11 @@ def note_count() -> int:
     with closing(_connect()) as conn:
         row = conn.execute("SELECT COUNT(*) AS total FROM notes").fetchone()
     return int(row["total"])
+
+
+def recent_notes(limit: int = 50) -> list[sqlite3.Row]:
+    with closing(_connect()) as conn:
+        return conn.execute(
+            "SELECT * FROM notes ORDER BY date DESC, time DESC, id DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()

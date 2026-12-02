@@ -1,21 +1,154 @@
+#:kivy 2.3.0
+
+<FishCard>:
+    orientation: 'vertical'
+    size_hint_y: None
+    height: self.minimum_height
+    spacing: dp(4)
+
+    MDBoxLayout:
+        orientation: 'horizontal'
+        size_hint_y: None
+        height: dp(26)
+        spacing: dp(10)
+
+        MDIcon:
+            icon: 'fish'
+            font_size: sp(20)
+            theme_text_color: 'Custom'
+            text_color: app.palette.accent
+            size_hint_x: None
+            width: dp(22)
+            pos_hint: {'center_y': .5}
+
+        Label:
+            text: root.name
+            font_name: 'ManropeExtraBold'
+            font_size: sp(17)
+            color: app.palette.text
+            valign: 'middle'
+            text_size: self.size
+            shorten: True
+
+    Label:
+        text: 'Месяцы: ' + root.months
+        font_name: 'Manrope'
+        font_size: sp(12)
+        color: app.palette.teal
+        size_hint_y: None
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: 'left'
+        valign: 'middle'
+
+    Label:
+        text: 'Наживка: ' + root.bait
+        font_name: 'Manrope'
+        font_size: sp(12)
+        color: app.palette.muted
+        size_hint_y: None
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: 'left'
+        valign: 'middle'
+
+    Label:
+        text: 'Места: ' + root.spots
+        font_name: 'Manrope'
+        font_size: sp(12)
+        color: app.palette.muted
+        size_hint_y: None
+        height: self.texture_size[1]
+        text_size: self.width, None
+        halign: 'left'
+        valign: 'middle'
 
 <FishCalendarScreen>:
     MDBoxLayout:
         orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
 
-        MDTopAppBar:
-            title: 'Календарь рыбака'
-            elevation: 10
-            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
+        SeaTopBar:
+            title: 'Активность рыбы'
 
         MDScrollView:
-            MDList:
-                id: list
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(10)
 
-        MDLabel:
-            id: info
-            text: ''
-            halign: 'center'
-            padding: dp(10), dp(10)
-            size_hint_y: None
-            height: self.texture_size[1] if self.texture_size else dp(0)
+                SeaCard:
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(24)
+                        spacing: dp(10)
+
+                        MDIcon:
+                            icon: 'chart-line'
+                            font_size: sp(20)
+                            theme_text_color: 'Custom'
+                            text_color: app.palette.teal
+                            size_hint_x: None
+                            width: dp(22)
+                            pos_hint: {'center_y': .5}
+
+                        Label:
+                            text: 'СЕГОДНЯ'
+                            font_name: 'ManropeExtraBold'
+                            font_size: sp(11)
+                            color: app.palette.muted
+                            valign: 'middle'
+                            text_size: self.size
+
+                        Label:
+                            text: root.today_text
+                            font_name: 'Manrope'
+                            font_size: sp(12)
+                            color: app.palette.muted
+                            halign: 'right'
+                            valign: 'middle'
+                            text_size: self.size
+
+                    Label:
+                        text: root.activity_label
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(34)
+                        color: app.palette.teal if root.activity_level == 'high' else (app.palette.accent if root.activity_level == 'medium' else app.palette.muted)
+                        size_hint_y: None
+                        height: dp(46)
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    Label:
+                        text: root.activity_hint
+                        font_name: 'Manrope'
+                        font_size: sp(13)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(6)
+
+                SectionLabel:
+                    text: 'РЫБА ПО МЕСЯЦАМ'
+
+                MDBoxLayout:
+                    id: list
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(10)

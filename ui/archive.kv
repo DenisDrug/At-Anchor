@@ -1,20 +1,139 @@
+#:kivy 2.3.0
+
+<CatchCard>:
+    orientation: 'horizontal'
+    size_hint_y: None
+    fixed_height: dp(124)
+    padding: dp(14)
+    spacing: dp(12)
+    canvas.before:
+        Color:
+            rgba: app.palette.surface
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(18)]
+        Color:
+            rgba: app.palette.border
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(18))
+            width: dp(1)
+
+    MDBoxLayout:
+        orientation: 'vertical'
+        spacing: dp(3)
+
+        Label:
+            text: root.fish
+            font_name: 'ManropeExtraBold'
+            font_size: sp(17)
+            color: app.palette.text
+            size_hint_y: None
+            height: dp(24)
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+        Label:
+            text: root.meta
+            font_name: 'ManropeSemiBold'
+            font_size: sp(12)
+            color: app.palette.accent
+            size_hint_y: None
+            height: dp(18)
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+        Label:
+            text: root.location
+            font_name: 'Manrope'
+            font_size: sp(12)
+            color: app.palette.muted
+            size_hint_y: None
+            height: dp(18) if root.location else 0
+            opacity: 1 if root.location else 0
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+        Label:
+            text: root.description
+            font_name: 'Manrope'
+            font_size: sp(12)
+            color: app.palette.muted
+            size_hint_y: None
+            height: dp(18) if root.description else 0
+            opacity: 1 if root.description else 0
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+    FitImage:
+        source: root.photo
+        size_hint: None, None
+        size: (dp(76), dp(76)) if root.photo else (0, 0)
+        opacity: 1 if root.photo else 0
+        radius: [dp(14), dp(14), dp(14), dp(14)]
+        pos_hint: {'center_y': .5}
 
 <ArchiveScreen>:
     MDBoxLayout:
         orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
 
-        MDTopAppBar:
-            title: 'Архив'
-            elevation: 10
-            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
-            right_action_items: [['calendar', lambda x: root.open_calendar()]]
+        SeaTopBar:
+            title: 'Уловы'
+            right_icon: 'calendar-month'
+            right_action: root.open_calendar
 
         MDScrollView:
-            MDLabel:
-                id: note_label
-                text: 'Выберите дату'
-                padding: dp(16), dp(16)
-                halign: 'left'
-                valign: 'top'
+            MDBoxLayout:
+                orientation: 'vertical'
                 size_hint_y: None
-                height: self.texture_size[1]
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(10)
+
+                MDBoxLayout:
+                    orientation: 'horizontal'
+                    size_hint_y: None
+                    height: dp(34)
+
+                    Label:
+                        id: summary
+                        text: 'Все уловы'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(20)
+                        color: app.palette.text
+                        valign: 'middle'
+                        text_size: self.size
+
+                MDBoxLayout:
+                    id: notes
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(10)
+
+                Label:
+                    id: empty
+                    text: 'Пока нет уловов.\nДобавьте первый через «Добавить улов».'
+                    font_name: 'Manrope'
+                    font_size: sp(14)
+                    color: app.palette.muted
+                    halign: 'center'
+                    valign: 'middle'
+                    text_size: self.width, None
+                    size_hint_y: None
+                    height: dp(120)
+                    opacity: 1

@@ -21,18 +21,24 @@ from kivymd.app import MDApp  # noqa: E402
 
 import utils.db as db  # noqa: E402
 import utils.preferences as preferences  # noqa: E402
+from utils.theme import palette  # noqa: E402
 
 add_note_screen = importlib.import_module("screens.add_note")
 archive_screen = importlib.import_module("screens.archive")
 settings_screen = importlib.import_module("screens.settings")
+units_screen = importlib.import_module("screens.units")
+notifications_screen = importlib.import_module("screens.notifications")
 
 KV_FILES = (
+    "ui/components.kv",
     "ui/main.kv",
     "ui/add_note.kv",
     "ui/archive.kv",
     "ui/weather.kv",
     "ui/fish_calendar.kv",
     "ui/settings.kv",
+    "ui/units.kv",
+    "ui/notifications.kv",
 )
 
 
@@ -47,6 +53,7 @@ class ScreenTestCase(unittest.TestCase):
         # Kivy не разрешает повторно применять один и тот же class rule к
         # нескольким живым деревьям, поэтому корень создаётся один раз.
         cls.app = MDApp()
+        cls.app.palette = palette
         cls.running_app = mock.patch.object(
             App, "get_running_app", return_value=cls.app
         )
@@ -75,20 +82,44 @@ class ScreenTestCase(unittest.TestCase):
         os.environ.pop("DIARY_API_TOKEN", None)
         db.init_db()
 
-        for module in (add_note_screen, archive_screen, settings_screen):
+        for module in (
+            add_note_screen,
+            archive_screen,
+            settings_screen,
+            units_screen,
+            notifications_screen,
+        ):
             patcher = mock.patch.object(module, "toast")
             patcher.start()
             self.addCleanup(patcher.stop)
 
         self.screens.current = "add"
         add = self.screens.get_screen("add")
-        for key in ("loc", "tack", "bt", "gr", "ds", "fish", "fish_count", "weight"):
+        for key in (
+            "loc",
+            "tack",
+            "bt",
+            "gr",
+            "ds",
+            "fish",
+            "fish_count",
+            "length",
+            "weight",
+        ):
             add.ids[key].text = ""
 
     def test_root_has_all_screens_and_navigation_drawer(self):
         self.assertEqual(
             set(self.screens.screen_names),
-            {"add", "archive", "weather", "fishcal", "settings"},
+            {
+                "add",
+                "archive",
+                "weather",
+                "fishcal",
+                "settings",
+                "units",
+                "notifications",
+            },
         )
         self.assertIn("nav_drawer", self.root.ids)
 
@@ -102,6 +133,7 @@ class ScreenTestCase(unittest.TestCase):
         add.ids.loc.text = "Сенеж"
         add.ids.fish.text = "Щука"
         add.ids.fish_count.text = "2"
+        add.ids.length.text = "45"
         add.ids.weight.text = "3,75"
 
         with (
@@ -116,6 +148,7 @@ class ScreenTestCase(unittest.TestCase):
         fields = save.call_args.kwargs
         self.assertEqual(fields["fish"], "Щука")
         self.assertEqual(fields["fish_count"], 2)
+        self.assertEqual(fields["length_cm"], 45.0)
         self.assertEqual(fields["weight_kg"], 3.75)
         auto_sync.assert_called_once_with()
         self.assertEqual(self.screens.current, "archive")
@@ -137,15 +170,18 @@ class ScreenTestCase(unittest.TestCase):
             location="Сенеж",
             fish="Щука",
             fish_count=2,
+            length_cm=45,
             weight_kg=3.75,
         )
         archive = self.screens.get_screen("archive")
         archive.show_note("2026-12-01")
 
-        text = archive.ids.note_label.text
-        self.assertIn("Щука", text)
-        self.assertIn("2 шт.", text)
-        self.assertIn("3.75 кг", text)
+        card = archive.ids.notes.children[0]
+        self.assertEqual(card.fish, "Щука")
+        self.assertIn("2 шт.", card.meta)
+        self.assertIn("0.45 м", card.meta)
+        self.assertIn("3.75 кг", card.meta)
+        self.assertEqual(card.location, "Сенеж")
 
     def test_settings_has_no_technical_controls(self):
         settings = self.screens.get_screen("settings")
@@ -168,6 +204,32 @@ class ScreenTestCase(unittest.TestCase):
         settings.toggle_theme(False)
         self.assertFalse(preferences.dark_theme_enabled())
         self.assertEqual(self.app.theme_cls.theme_style, "Light")
+
+    def test_settings_links_to_units_and_notifications(self):
+        settings = self.screens.get_screen("settings")
+
+        settings.go_units()
+        self.assertEqual(self.screens.current, "units")
+
+        settings.go_notifications()
+        self.assertEqual(self.screens.current, "notifications")
+
+    def test_units_screen_changes_preference(self):
+        units = self.screens.get_screen("units")
+        units.choose("temperature", "f")
+
+        self.assertEqual(preferences.units()["temperature"], "f")
+        self.assertEqual(units.ids.value_temperature.value, "Фаренгейт (°F)")
+
+    def test_notifications_screen_saves_schedule(self):
+        notifications = self.screens.get_screen("notifications")
+
+        notifications.choose_days(3)
+        notifications.toggle("sound", False)
+
+        saved = preferences.notifications()
+        self.assertEqual(saved["days_before"], 3)
+        self.assertFalse(saved["sound"])
 
     def test_entering_settings_does_not_rewrite_theme(self):
         settings = self.screens.get_screen("settings")

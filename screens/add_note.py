@@ -5,15 +5,16 @@ from pathlib import Path
 
 from kivy.app import App
 from kivy.clock import Clock
-from kivy.properties import ObjectProperty
+from kivy.properties import BooleanProperty, ObjectProperty, StringProperty
 from kivy.uix.screenmanager import Screen
+from kivy.utils import platform
 from kivymd.toast import toast
 from plyer import camera, filechooser
 
 from utils.db import add_note
 from utils.gps import get_gps
 from utils.sync_runner import auto_sync_after_save
-from utils.weather_api import current_weather, has_api_key
+from utils.weather_api import current_weather, weather_configured
 
 gps = get_gps()
 
@@ -28,7 +29,10 @@ class AddNoteScreen(Screen):
     descr_input = ObjectProperty(None)
     fish_input = ObjectProperty(None)
     count_input = ObjectProperty(None)
+    length_input = ObjectProperty(None)
     weight_input = ObjectProperty(None)
+    photo_source = StringProperty("")
+    details_open = BooleanProperty(False)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -47,6 +51,7 @@ class AddNoteScreen(Screen):
         self.descr_input = self.ids.ds
         self.fish_input = self.ids.fish
         self.count_input = self.ids.fish_count
+        self.length_input = self.ids.length
         self.weight_input = self.ids.weight
         self._set_default_datetime()
 
@@ -85,6 +90,22 @@ class AddNoteScreen(Screen):
             ch if ch.isalnum() or ch in "-_" else "-" for ch in raw
         )
 
+    def add_photo(self):
+        """На телефоне открывает камеру, на десктопе — выбор файла."""
+        if platform in ("android", "ios"):
+            self.take_photo()
+        else:
+            self.choose_photo()
+
+    def choose_photo(self):
+        try:
+            filechooser.open_file(
+                on_selection=self._set_photo,
+                filters=[("Изображения", "*.png", "*.jpg", "*.jpeg")],
+            )
+        except Exception as exc:
+            toast(f"Выбор файла недоступен: {exc}")
+
     def take_photo(self):
         try:
             dest = self._media_dir() / f"photo_{self._safe_stamp()}.jpg"
@@ -95,8 +116,17 @@ class AddNoteScreen(Screen):
         except Exception as exc:
             toast(f"Камера недоступна: {exc}")
 
-    def _set_photo(self, path):
+    def _set_photo(self, selection):
+        if isinstance(selection, str):
+            path = selection
+        elif selection:
+            path = selection[0]
+        else:
+            return
         self.photo_path = path or ""
+        self.photo_source = self.photo_path
+        if self.photo_path:
+            toast("Фото добавлено")
 
     def choose_video(self):
         try:
@@ -110,13 +140,44 @@ class AddNoteScreen(Screen):
     def _set_video(self, selection):
         if selection:
             self.video_path = selection[0]
+            toast("Видео добавлено")
+
+    # ------------------------------------------------------------------
+    # Геолокация
+    # ------------------------------------------------------------------
+    def locate(self):
+        if gps is None:
+            toast("GPS доступен только на телефоне")
+            return
+        try:
+            gps.configure(
+                on_location=self._on_locate,
+                on_status=lambda *a: None,
+            )
+            gps.start(minTime=1000, minDistance=0)
+            toast("Определяем местоположение…")
+        except Exception as exc:
+            toast(f"GPS недоступен: {exc}")
+
+    def _on_locate(self, **loc):
+        if gps is not None:
+            try:
+                gps.stop()
+            except Exception:
+                pass
+        lat, lon = loc.get("lat"), loc.get("lon")
+        if lat is None or lon is None:
+            toast("Не удалось получить координаты")
+            return
+        self.loc_input.text = f"{lat:.5f}, {lon:.5f}"
+        toast("Локация добавлена")
 
     # ------------------------------------------------------------------
     # Погода OpenWeatherMap
     # ------------------------------------------------------------------
     def grab_weather(self):
-        if not has_api_key():
-            toast("Ключ OpenWeatherMap не задан")
+        if not weather_configured():
+            toast("Погода не настроена: нет сервера и ключа")
             return
 
         if gps is None:
@@ -165,18 +226,27 @@ class AddNoteScreen(Screen):
         self.weather_json = data
         toast("Погода добавлена")
 
-    def _catch_values(self) -> tuple[int, float]:
+    def toggle_details(self):
+        self.details_open = not self.details_open
+
+    def _catch_values(self) -> tuple[int, float, float]:
         """Приводит поля улова к числам; пустые поля означают 0."""
         count_text = (self.count_input.text or "").strip()
+        length_text = (self.length_input.text or "").strip().replace(",", ".")
         weight_text = (self.weight_input.text or "").strip().replace(",", ".")
         try:
             count = int(count_text) if count_text else 0
+            length = float(length_text) if length_text else 0.0
             weight = float(weight_text) if weight_text else 0.0
         except ValueError as exc:
-            raise ValueError("Количество и вес должны быть числами") from exc
-        if count < 0 or weight < 0:
-            raise ValueError("Количество и вес не могут быть отрицательными")
-        return count, weight
+            raise ValueError(
+                "Количество, длина и вес должны быть числами"
+            ) from exc
+        if count < 0 or length < 0 or weight < 0:
+            raise ValueError(
+                "Количество, длина и вес не могут быть отрицательными"
+            )
+        return count, length, weight
 
     # ------------------------------------------------------------------
     # Сохранение
@@ -189,7 +259,7 @@ class AddNoteScreen(Screen):
             return
 
         try:
-            fish_count, weight_kg = self._catch_values()
+            fish_count, length_cm, weight_kg = self._catch_values()
         except ValueError as exc:
             toast(str(exc))
             return
@@ -211,6 +281,7 @@ class AddNoteScreen(Screen):
                 description=self.descr_input.text.strip(),
                 fish=self.fish_input.text.strip(),
                 fish_count=fish_count,
+                length_cm=length_cm,
                 weight_kg=weight_kg,
                 photo=self.photo_path,
                 video=self.video_path,
@@ -224,5 +295,5 @@ class AddNoteScreen(Screen):
         # сервера останется в очереди до ручной синхронизации.
         auto_sync_after_save()
 
-        toast("Заметка сохранена")
+        toast("Улов сохранён")
         self.manager.current = "archive"

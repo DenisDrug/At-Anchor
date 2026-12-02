@@ -1,38 +1,180 @@
+#:kivy 2.3.0
 
 <WeatherScreen>:
     MDBoxLayout:
         orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
 
-        MDTopAppBar:
+        SeaTopBar:
             title: 'Погода'
-            elevation: 10
-            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
+            right_icon: 'crosshairs-gps'
+            right_action: root.refresh
 
-        MDBoxLayout:
-            orientation: 'vertical'
-            padding: dp(20)
-            spacing: dp(12)
+        MDScrollView:
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(12)
 
-            MDLabel:
-                id: city
-                text: ''
-                halign: 'center'
-                font_style: 'H5'
+                MDBoxLayout:
+                    id: tabs
+                    orientation: 'horizontal'
+                    size_hint_y: None
+                    height: dp(36)
+                    spacing: dp(6)
 
-            MDLabel:
-                id: temp
-                text: ''
-                halign: 'center'
-                font_style: 'H3'
+                SeaCard:
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(22)
 
-            MDLabel:
-                id: desc
-                text: ''
-                halign: 'center'
-                font_style: 'Subtitle1'
+                        Label:
+                            text: 'Текущие условия'
+                            font_name: 'ManropeExtraBold'
+                            font_size: sp(12)
+                            color: app.palette.teal
+                            valign: 'middle'
+                            text_size: self.size
 
-            MDLabel:
-                id: press
-                text: ''
-                halign: 'center'
-                font_style: 'Subtitle2'
+                        Label:
+                            id: city
+                            text: ''
+                            font_name: 'ManropeSemiBold'
+                            font_size: sp(12)
+                            color: app.palette.text
+                            halign: 'right'
+                            valign: 'middle'
+                            text_size: self.size
+                            shorten: True
+
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(76)
+                        spacing: dp(14)
+
+                        Label:
+                            id: temp
+                            text: '—'
+                            font_name: 'ManropeExtraBold'
+                            font_size: sp(48)
+                            color: app.palette.text
+                            size_hint_x: None
+                            width: dp(120)
+                            valign: 'middle'
+                            text_size: self.size
+                            halign: 'left'
+
+                        Label:
+                            id: temp_range
+                            text: ''
+                            font_name: 'Manrope'
+                            font_size: sp(12)
+                            color: app.palette.muted
+                            valign: 'middle'
+                            text_size: self.size
+
+                    Label:
+                        id: desc
+                        text: ''
+                        font_name: 'Manrope'
+                        font_size: sp(13)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: dp(20)
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+                        shorten: True
+
+                    MDGridLayout:
+                        cols: 2
+                        spacing: dp(6)
+                        size_hint_y: None
+                        height: dp(106)
+
+                        MetricTile:
+                            id: precip
+                            label: 'Осадки'
+
+                        MetricTile:
+                            id: pressure
+                            label: 'Давление'
+
+                        MetricTile:
+                            id: humidity
+                            label: 'Влажность'
+
+                        MetricTile:
+                            id: uv
+                            label: 'УФ-индекс'
+
+                SeaCard:
+                    Label:
+                        text: root.graph_title
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(12)
+                        color: app.palette.teal
+                        size_hint_y: None
+                        height: dp(20)
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    Sparkline:
+                        id: graph
+                        values: root.graph_values
+                        line_color: app.palette.accent
+                        line_width: dp(2.5)
+                        size_hint_y: None
+                        height: dp(90)
+
+                    Label:
+                        id: graph_labels
+                        text: ''
+                        font_name: 'Manrope'
+                        font_size: sp(11)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: dp(18)
+                        text_size: self.width, None
+                        halign: 'center'
+                        valign: 'middle'
+
+                SeaCard:
+                    Label:
+                        text: 'Текущий ветер'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(12)
+                        color: app.palette.teal
+                        size_hint_y: None
+                        height: dp(20)
+                        text_size: self.width, None
+                        halign: 'left'
+                        valign: 'middle'
+
+                    MDGridLayout:
+                        cols: 3
+                        spacing: dp(6)
+                        size_hint_y: None
+                        height: dp(50)
+
+                        MetricTile:
+                            id: wind_dir
+                            label: 'Направление'
+
+                        MetricTile:
+                            id: wind_speed
+                            label: 'Скорость'
+
+                        MetricTile:
+                            id: wind_gust
+                            label: 'Порывы'

@@ -3,93 +3,171 @@
 <SettingsScreen>:
     MDBoxLayout:
         orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
 
-        MDTopAppBar:
+        SeaTopBar:
             title: 'Настройки'
-            elevation: 10
-            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
 
         MDScrollView:
             MDBoxLayout:
                 orientation: 'vertical'
                 size_hint_y: None
                 height: self.minimum_height
-                padding: dp(20)
-                spacing: dp(16)
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(10)
 
-                MDLabel:
-                    text: 'Профиль'
-                    font_style: 'Subtitle1'
-                    size_hint_y: None
-                    height: self.texture_size[1]
+                SeaCard:
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(78)
+                        spacing: dp(14)
 
-                MDBoxLayout:
-                    orientation: 'horizontal'
-                    size_hint_y: None
-                    height: dp(112)
-                    spacing: dp(16)
+                        MDFloatLayout:
+                            size_hint: None, None
+                            size: dp(72), dp(72)
+                            pos_hint: {'center_y': .5}
 
-                    MDFloatLayout:
-                        size_hint: None, None
-                        size: dp(96), dp(96)
+                            MDIcon:
+                                icon: 'account-circle'
+                                font_size: dp(72)
+                                theme_text_color: 'Custom'
+                                text_color: app.palette.muted
+                                pos_hint: {'center_x': .5, 'center_y': .5}
 
-                        MDIcon:
-                            icon: 'account-circle'
-                            font_size: dp(96)
-                            pos_hint: {'center_x': .5, 'center_y': .5}
+                            FitImage:
+                                id: avatar
+                                source: root.avatar_source
+                                opacity: 1 if root.avatar_source else 0
+                                radius: [dp(36), dp(36), dp(36), dp(36)]
 
-                        FitImage:
-                            id: avatar
-                            source: root.avatar_source
-                            opacity: 1 if root.avatar_source else 0
-                            radius: [dp(48)]
+                        MDBoxLayout:
+                            orientation: 'vertical'
+                            spacing: dp(2)
+                            pos_hint: {'center_y': .5}
+                            size_hint_y: None
+                            height: self.minimum_height
+
+                            Label:
+                                text: 'Мой профиль'
+                                font_name: 'ManropeExtraBold'
+                                font_size: sp(18)
+                                color: app.palette.text
+                                size_hint_y: None
+                                height: self.texture_size[1]
+                                text_size: self.width, None
+                                halign: 'left'
+                                valign: 'middle'
+
+                            Label:
+                                id: avatar_status
+                                text: 'Аватар не выбран'
+                                font_name: 'Manrope'
+                                font_size: sp(12)
+                                color: app.palette.muted
+                                size_hint_y: None
+                                height: self.texture_size[1]
+                                text_size: self.width, None
+                                halign: 'left'
+                                valign: 'middle'
 
                     MDBoxLayout:
-                        orientation: 'vertical'
-                        spacing: dp(8)
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(48)
+                        spacing: dp(10)
 
-                        MDLabel:
-                            id: avatar_status
-                            text: 'Аватар не выбран'
-                            size_hint_y: None
-                            height: self.texture_size[1]
-
-                        MDRaisedButton:
+                        SeaButton:
                             text: 'Выбрать фото'
-                            on_release: root.choose_avatar()
+                            icon: 'camera'
+                            action: root.choose_avatar
+                            size_hint_x: .62
 
-                        MDRaisedButton:
+                        SeaButton:
                             text: 'Удалить'
-                            on_release: root.clear_avatar()
+                            icon: 'trash-can-outline'
+                            filled: False
+                            action: root.clear_avatar
+                            size_hint_x: .38
+                            padding: dp(8), 0
 
-                MDSeparator:
-
-                MDLabel:
-                    text: 'Оформление'
-                    font_style: 'Subtitle1'
+                Widget:
                     size_hint_y: None
-                    height: self.texture_size[1]
+                    height: dp(6)
 
-                MDBoxLayout:
-                    orientation: 'horizontal'
+                SectionLabel:
+                    text: 'ПРИЛОЖЕНИЕ'
+
+                SeaCard:
+                    padding: dp(6)
+                    spacing: 0
+
+                    SettingRow:
+                        icon: 'ruler'
+                        title: 'Единицы измерения'
+                        subtitle: root.units_summary
+                        on_release: root.go_units()
+
+                    SettingRow:
+                        icon: 'bell-outline'
+                        title: 'Уведомления'
+                        subtitle: root.notifications_summary
+                        on_release: root.go_notifications()
+
+                    SettingRow:
+                        icon: 'cloud-sync-outline'
+                        title: 'Синхронизировать данные'
+                        subtitle: 'Отправить новые уловы на сервер'
+                        show_chevron: False
+                        on_release: root.sync_now()
+
+                Widget:
                     size_hint_y: None
-                    height: dp(48)
-                    spacing: dp(12)
+                    height: dp(6)
 
-                    MDLabel:
-                        text: 'Тёмная тема'
-                        size_hint_x: 1
-                        valign: 'center'
+                SectionLabel:
+                    text: 'ОФОРМЛЕНИЕ'
 
-                    MDSwitch:
+                SeaCard:
+                    padding: dp(6)
+                    spacing: 0
+
+                    SwitchRow:
                         id: dark_theme
-                        size_hint_x: None
-                        width: dp(56)
+                        icon: 'theme-light-dark'
+                        title: 'Тёмная тема'
+                        subtitle: 'Морская палитра для вечерней рыбалки'
                         on_active: root.toggle_theme(self.active)
 
-                MDLabel:
-                    text: 'Изменения применяются сразу.'
-                    font_style: 'Caption'
-                    halign: 'center'
+                Widget:
                     size_hint_y: None
-                    height: self.texture_size[1]
+                    height: dp(6)
+
+                SectionLabel:
+                    text: 'О ПРИЛОЖЕНИИ'
+
+                SeaCard:
+                    padding: dp(6)
+                    spacing: 0
+
+                    SettingRow:
+                        icon: 'information-outline'
+                        title: 'Описание'
+                        subtitle: 'At Anchor · дневник рыбалки'
+                        on_release: app.root.show_about()
+
+                Label:
+                    text: 'Версия 0.2 · офлайн-дневник'
+                    font_name: 'Manrope'
+                    font_size: sp(11)
+                    color: app.palette.muted
+                    size_hint_y: None
+                    height: self.texture_size[1] + dp(8)
+                    text_size: self.width, None
+                    halign: 'center'
+                    valign: 'middle'

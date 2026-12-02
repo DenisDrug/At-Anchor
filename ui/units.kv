@@ -1,0 +1,81 @@
+#:kivy 2.3.0
+
+<UnitsScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        SeaTopBar:
+            title: 'Единицы измерения'
+            back: True
+            back_screen: 'settings'
+
+        MDScrollView:
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(8), dp(16), dp(24)
+                spacing: dp(2)
+
+                SectionLabel:
+                    text: 'КАРТЫ'
+
+                ValueRow:
+                    id: value_distance
+                    title: 'Расстояния'
+                    on_release: root.open_units('distance', self)
+
+                ValueRow:
+                    id: value_speed
+                    title: 'Скорость'
+                    on_release: root.open_units('speed', self)
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(10)
+
+                SectionLabel:
+                    text: 'ПОГОДА'
+
+                ValueRow:
+                    id: value_temperature
+                    title: 'Температура'
+                    on_release: root.open_units('temperature', self)
+
+                ValueRow:
+                    id: value_precipitation
+                    title: 'Осадки'
+                    on_release: root.open_units('precipitation', self)
+
+                ValueRow:
+                    id: value_pressure
+                    title: 'Давление'
+                    on_release: root.open_units('pressure', self)
+
+                ValueRow:
+                    id: value_wind
+                    title: 'Ветер'
+                    on_release: root.open_units('wind', self)
+
+                Widget:
+                    size_hint_y: None
+                    height: dp(10)
+
+                SectionLabel:
+                    text: 'УЛОВЫ'
+
+                ValueRow:
+                    id: value_length
+                    title: 'Длина улова'
+                    on_release: root.open_units('length', self)
+
+                ValueRow:
+                    id: value_weight
+                    title: 'Вес улова'
+                    on_release: root.open_units('weight', self)

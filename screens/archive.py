@@ -1,13 +1,46 @@
-import json
+from pathlib import Path
 
+from kivy.metrics import dp
+from kivy.properties import StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 from kivymd.uix.pickers import MDDatePicker
 
-from utils.db import get_note_by_date
+from ui.components import SeaCard
+from utils import preferences
+from utils import units as unit_utils
+from utils.db import get_note_by_date, recent_notes
+
+
+class CatchCard(SeaCard):
+    fish = StringProperty("")
+    meta = StringProperty("")
+    location = StringProperty("")
+    description = StringProperty("")
+    photo = StringProperty("")
+
+    def __init__(self, note, **kwargs):
+        super().__init__(**kwargs)
+        values = preferences.units()
+        self.fish = note["fish"] or "Улов"
+        parts = [note["date"], note["time"]]
+        if int(note["fish_count"] or 0):
+            parts.append(f"{int(note['fish_count'])} шт.")
+        if float(note["length_cm"] or 0):
+            parts.append(unit_utils.format_length(note["length_cm"], values["length"]))
+        if float(note["weight_kg"] or 0):
+            parts.append(unit_utils.format_weight(note["weight_kg"], values["weight"]))
+        self.meta = " · ".join(part for part in parts if part)
+        self.location = note["location"] or ""
+        self.description = note["description"] or ""
+        photo = note["photo"] or ""
+        self.photo = photo if photo and Path(photo).is_file() else ""
 
 
 class ArchiveScreen(Screen):
+    def on_pre_enter(self, *args):
+        self.show_recent()
+
     def open_calendar(self):
         date_dialog = MDDatePicker()
         date_dialog.bind(on_save=self._on_date_selected)
@@ -16,55 +49,30 @@ class ArchiveScreen(Screen):
     def _on_date_selected(self, _instance, value, _date_range):
         self.show_note(value)
 
+    def show_recent(self):
+        notes = recent_notes()
+        self.ids.summary.text = (
+            f"Все уловы · {len(notes)}" if notes else "Все уловы"
+        )
+        self._render(notes)
+
     def show_note(self, date_):
         notes = get_note_by_date(str(date_))
         if not notes:
             toast("Нет записи")
             return
+        self.ids.summary.text = str(date_)
+        self._render(notes)
 
-        note = notes[0]  # если несколько, берём 1-ю
-        weather = self._parse_weather(note["weather_json"])
+    def _render(self, notes):
+        container = self.ids.notes
+        container.clear_widgets()
+        if not notes:
+            self.ids.empty.opacity = 1
+            self.ids.empty.height = dp(120)
+            return
 
-        self.ids.note_label.text = (
-            f"Локация: {note['location']}\n"
-            f"Время: {note['time']}\n"
-            f"Снасть: {note['tackle']}\n"
-            f"Наживка: {note['bait']}\n"
-            f"Прикормка: {note['groundbait']}\n"
-            f"{self._catch_text(note)}\n"
-            f"Описание:\n{note['description']}\n\n"
-            f"Погода:\n{self._weather_text(weather)}"
-        )
-        # Показ фото/видео (если нужно) через Image / VideoPlayer
-
-    @staticmethod
-    def _catch_text(note) -> str:
-        fish = note["fish"] or ""
-        count = int(note["fish_count"] or 0)
-        weight = float(note["weight_kg"] or 0.0)
-        if not fish and not count and not weight:
-            return "Улов: —"
-        parts = [f"Улов: {fish or 'рыба не указана'}"]
-        if count:
-            parts.append(f"{count} шт.")
-        if weight:
-            parts.append(f"{weight:g} кг")
-        return ", ".join(parts)
-
-    @staticmethod
-    def _parse_weather(raw) -> dict:
-        if not raw:
-            return {}
-        try:
-            value = json.loads(raw)
-        except (TypeError, ValueError):
-            return {}
-        return value if isinstance(value, dict) else {}
-
-    @staticmethod
-    def _weather_text(weather: dict) -> str:
-        items = weather.get("weather")
-        if not isinstance(items, list) or not items:
-            return ""
-        current = items[0]
-        return current.get("description", "") if isinstance(current, dict) else ""
+        self.ids.empty.opacity = 0
+        self.ids.empty.height = 0
+        for note in notes:
+            container.add_widget(CatchCard(note))

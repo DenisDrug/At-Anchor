@@ -9,8 +9,23 @@ import os
 import pathlib
 import tempfile
 
+from utils.units import DEFAULT_UNITS, UNIT_OPTIONS
+
 _FILE_NAME = "backend.json"
 _CLIENT_FILE_NAME = "client.json"
+
+DEFAULT_NOTIFICATIONS = {
+    "fish_activity": True,
+    "days_before": 5,
+    "time": "17:00",
+    "sound": True,
+    "vibration": True,
+}
+
+# Адрес backend по умолчанию, зашиваемый в сборку. Впишите сюда, например,
+# "https://api.example.com" или "http://192.168.1.10:8010".
+# Переопределяется переменной DIARY_API_URL и приватным backend.json.
+DEFAULT_BACKEND_URL = ""
 
 
 def user_data_dir() -> pathlib.Path:
@@ -75,8 +90,8 @@ def save_auto_sync(enabled: bool) -> None:
 
 
 def dark_theme_enabled() -> bool:
-    """Тёмная тема выключена по умолчанию."""
-    return bool(_client_settings().get("dark_theme", False))
+    """Тёмная морская тема включена по умолчанию."""
+    return bool(_client_settings().get("dark_theme", True))
 
 
 def save_dark_theme(enabled: bool) -> None:
@@ -95,8 +110,71 @@ def save_avatar_path(path: str) -> None:
     _save_client_settings(settings)
 
 
+def units() -> dict:
+    """Выбранные единицы измерения с дефолтами из макета."""
+    stored = _client_settings().get("units")
+    stored = stored if isinstance(stored, dict) else {}
+    result = dict(DEFAULT_UNITS)
+    for key, options in UNIT_OPTIONS.items():
+        value = stored.get(key)
+        if value in dict(options):
+            result[key] = value
+    return result
+
+
+def save_units(values: dict) -> None:
+    current = units()
+    for key, options in UNIT_OPTIONS.items():
+        value = values.get(key)
+        if value in dict(options):
+            current[key] = value
+    settings = _client_settings()
+    settings["units"] = current
+    _save_client_settings(settings)
+
+
+def set_unit(key: str, value: str) -> None:
+    if key in UNIT_OPTIONS and value in dict(UNIT_OPTIONS[key]):
+        save_units({key: value})
+
+
+def notifications() -> dict:
+    stored = _client_settings().get("notifications")
+    stored = stored if isinstance(stored, dict) else {}
+    result = dict(DEFAULT_NOTIFICATIONS)
+    for key, default in DEFAULT_NOTIFICATIONS.items():
+        if key in stored and isinstance(stored[key], type(default)):
+            result[key] = stored[key]
+    return result
+
+
+def save_notifications(values: dict) -> None:
+    current = notifications()
+    for key, default in DEFAULT_NOTIFICATIONS.items():
+        if key in values and isinstance(values[key], type(default)):
+            current[key] = values[key]
+    settings = _client_settings()
+    settings["notifications"] = current
+    _save_client_settings(settings)
+
+
+def last_reminder() -> str:
+    return str(_client_settings().get("last_reminder", "") or "")
+
+
+def mark_reminder_sent(day: str) -> None:
+    settings = _client_settings()
+    settings["last_reminder"] = day
+    _save_client_settings(settings)
+
+
 def backend_url() -> str:
-    value = os.environ.get("DIARY_API_URL") or _read().get("url") or ""
+    value = (
+        os.environ.get("DIARY_API_URL")
+        or _read().get("url")
+        or DEFAULT_BACKEND_URL
+        or ""
+    )
     return str(value).strip().rstrip("/")
 
 

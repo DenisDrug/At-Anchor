@@ -1,5 +1,7 @@
 """HTTP-клиент backend'а At Anchor."""
 
+from urllib.parse import urlencode
+
 import requests
 
 from utils.preferences import backend_token, backend_url
@@ -35,7 +37,14 @@ def _request(method: str, path: str, payload: dict | None = None) -> dict:
     if response.status_code == 401:
         raise ApiError("Сервер отклонил токен доступа")
     if response.status_code >= 400:
-        raise ApiError(f"Сервер вернул ошибку HTTP {response.status_code}")
+        detail = None
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and body.get("detail"):
+            detail = str(body["detail"])
+        raise ApiError(detail or f"Сервер вернул ошибку HTTP {response.status_code}")
 
     try:
         data = response.json()
@@ -49,3 +58,28 @@ def _request(method: str, path: str, payload: dict | None = None) -> dict:
 def sync_notes(notes: list[dict]) -> dict:
     """Отправляет локальные заметки и получает все заметки сервера."""
     return _request("POST", "/api/v1/notes/sync", {"notes": notes})
+
+
+def weather(
+    lat: float,
+    lon: float,
+    lang: str = "ru",
+    units: str = "metric",
+) -> dict:
+    """Текущая погода через backend; ключ OWM остаётся на сервере."""
+    query = urlencode({"lat": lat, "lon": lon, "lang": lang, "units": units})
+    return _request("GET", f"/api/v1/weather?{query}")
+
+
+def forecast(
+    lat: float,
+    lon: float,
+    lang: str = "ru",
+    units: str = "metric",
+    cnt: int = 40,
+) -> dict:
+    """Прогноз на 5 дней через backend."""
+    query = urlencode(
+        {"lat": lat, "lon": lon, "lang": lang, "units": units, "cnt": cnt}
+    )
+    return _request("GET", f"/api/v1/forecast?{query}")

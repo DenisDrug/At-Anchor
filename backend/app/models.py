@@ -26,6 +26,7 @@ class Note(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     fish: Mapped[str] = mapped_column(Text, default="")
     fish_count: Mapped[int] = mapped_column(default=0)
+    length_cm: Mapped[float] = mapped_column(default=0.0)
     weight_kg: Mapped[float] = mapped_column(default=0.0)
     photo: Mapped[str] = mapped_column(Text, default="")
     video: Mapped[str] = mapped_column(Text, default="")

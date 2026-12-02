@@ -21,6 +21,7 @@ def test_create_and_read_note(client: TestClient, note_payload: dict) -> None:
     assert fetched.json()["location"] == "Озеро Сенеж"
     assert fetched.json()["fish"] == "Щука"
     assert fetched.json()["fish_count"] == 2
+    assert fetched.json()["length_cm"] == 45
     assert fetched.json()["weight_kg"] == 3.75
 
     by_date = client.get("/api/v1/notes", params={"date": "2026-12-01"})
@@ -49,6 +50,10 @@ def test_invalid_catch_values_are_rejected(
 
     note_payload["fish_count"] = 1
     note_payload["weight_kg"] = -0.5
+    assert client.post("/api/v1/notes", json=note_payload).status_code == 422
+
+    note_payload["weight_kg"] = 1.0
+    note_payload["length_cm"] = -1
     assert client.post("/api/v1/notes", json=note_payload).status_code == 422
 
 

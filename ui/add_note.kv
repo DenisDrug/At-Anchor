@@ -1,89 +1,230 @@
-
 #:kivy 2.3.0
 
 <AddNoteScreen>:
     MDBoxLayout:
         orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
 
-        MDTopAppBar:
-            title: 'Новая заметка'
-            elevation: 10
-            left_action_items: [['menu', lambda x: app.root.toggle_nav_drawer()]]
+        SeaTopBar:
+            title: 'Добавить улов'
+            right_icon: 'check'
+            right_action: root.save
 
         MDScrollView:
-            MDGridLayout:
-                cols: 1
-                adaptive_height: True
-                padding: dp(16)
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
                 spacing: dp(12)
 
-                MDTextField:
-                    id: loc
-                    hint_text: 'Локация'
+                SeaCard:
+                    Label:
+                        text: 'НАЗВАНИЕ УЛОВА'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(11)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
 
-                MDTextField:
-                    id: dt
-                    hint_text: 'Дата YYYY-MM-DD'
+                    SeaField:
+                        id: fish
+                        hint_text: 'Введите название'
+                        font_size: sp(17)
 
-                MDTextField:
-                    id: tm
-                    hint_text: 'Время HH:MM'
+                SeaCard:
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(34)
+                        spacing: dp(10)
 
-                MDTextField:
-                    id: tack
-                    hint_text: 'Снасть'
+                        MDIcon:
+                            icon: 'image-multiple'
+                            font_size: sp(20)
+                            theme_text_color: 'Custom'
+                            text_color: app.palette.teal
+                            size_hint_x: None
+                            width: dp(22)
 
-                MDTextField:
-                    id: bt
-                    hint_text: 'Наживка'
+                        Label:
+                            text: 'Фотографии'
+                            font_name: 'ManropeSemiBold'
+                            font_size: sp(14)
+                            color: app.palette.text
+                            valign: 'middle'
+                            text_size: self.size
 
-                MDTextField:
-                    id: gr
-                    hint_text: 'Прикормка'
+                        Label:
+                            text: 'добавлено' if root.photo_source else ''
+                            font_name: 'Manrope'
+                            font_size: sp(12)
+                            color: app.palette.teal
+                            halign: 'right'
+                            valign: 'middle'
+                            text_size: self.size
 
-                MDTextField:
-                    id: ds
-                    hint_text: 'Описание'
-                    multiline: True
-                    max_height: '120dp'
+                    FitImage:
+                        source: root.photo_source
+                        size_hint_y: None
+                        height: dp(150) if root.photo_source else 0
+                        opacity: 1 if root.photo_source else 0
+                        radius: [dp(14), dp(14), dp(14), dp(14)]
 
-                MDSeparator:
+                    SeaButton:
+                        text: 'Добавить фотографии'
+                        icon: 'camera-plus'
+                        filled: False
+                        action: root.add_photo
 
-                MDLabel:
-                    text: 'Улов'
-                    font_style: 'Subtitle1'
+                SeaCard:
+                    Label:
+                        text: 'МЕСТО'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(11)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(58)
+                        spacing: dp(8)
+
+                        SeaField:
+                            id: loc
+                            hint_text: 'Выберите местоположение'
+                            size_hint_x: 1
+
+                        MDIconButton:
+                            icon: 'crosshairs-gps'
+                            theme_text_color: 'Custom'
+                            text_color: app.palette.accent
+                            on_release: root.locate()
+
+                SeaCard:
+                    Label:
+                        text: 'УЛОВ'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(11)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(58)
+                        spacing: dp(10)
+
+                        SeaField:
+                            id: length
+                            hint_text: 'Длина, см'
+                            input_filter: 'float'
+                            size_hint_x: .5
+
+                        SeaField:
+                            id: weight
+                            hint_text: 'Вес, кг'
+                            input_filter: 'float'
+                            size_hint_x: .5
+
+                SeaCard:
+                    Label:
+                        text: 'КОГДА'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(11)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+
+                    MDBoxLayout:
+                        orientation: 'horizontal'
+                        size_hint_y: None
+                        height: dp(58)
+                        spacing: dp(10)
+
+                        SeaField:
+                            id: dt
+                            hint_text: 'Дата YYYY-MM-DD'
+                            size_hint_x: .5
+
+                        SeaField:
+                            id: tm
+                            hint_text: 'Время HH:MM'
+                            size_hint_x: .5
+
+                SeaCard:
+                    Label:
+                        text: 'ЗАМЕТКА'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(11)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+
+                    SeaField:
+                        id: ds
+                        hint_text: 'Как прошла рыбалка?'
+                        multiline: True
+                        height: dp(110)
+
+                SeaButton:
+                    text: 'Снасть, наживка, прикормка'
+                    icon: 'tune-variant'
+                    filled: False
+                    action: root.toggle_details
+
+                MDBoxLayout:
+                    id: details
+                    orientation: 'vertical'
                     size_hint_y: None
-                    height: self.texture_size[1]
+                    height: self.minimum_height if root.details_open else 0
+                    opacity: 1 if root.details_open else 0
+                    disabled: not root.details_open
+                    spacing: dp(10)
 
-                MDTextField:
-                    id: fish
-                    hint_text: 'Рыба'
+                    SeaField:
+                        id: fish_count
+                        hint_text: 'Количество, шт.'
+                        input_filter: 'int'
 
-                MDTextField:
-                    id: fish_count
-                    hint_text: 'Количество, шт.'
-                    input_filter: 'int'
+                    SeaField:
+                        id: tack
+                        hint_text: 'Снасть'
 
-                MDTextField:
-                    id: weight
-                    hint_text: 'Вес, кг (например, 3.75)'
-                    input_filter: 'float'
+                    SeaField:
+                        id: bt
+                        hint_text: 'Наживка'
 
-                MDSeparator:
+                    SeaField:
+                        id: gr
+                        hint_text: 'Прикормка'
 
-                MDRaisedButton:
-                    text: 'Фото'
-                    on_release: root.take_photo()
+                    SeaButton:
+                        text: 'Добавить видео'
+                        icon: 'video-plus'
+                        filled: False
+                        action: root.choose_video
 
-                MDRaisedButton:
-                    text: 'Видео'
-                    on_release: root.choose_video()
+                    SeaButton:
+                        text: 'Добавить погоду'
+                        icon: 'weather-partly-cloudy'
+                        filled: False
+                        action: root.grab_weather
 
-                MDRaisedButton:
-                    text: 'Погода'
-                    on_release: root.grab_weather()
-
-                MDRaisedButton:
-                    text: 'Сохранить'
-                    md_bg_color: app.theme_cls.primary_color
-                    on_release: root.save()
+                SeaButton:
+                    text: 'Сохранить улов'
+                    icon: 'check'
+                    action: root.save
