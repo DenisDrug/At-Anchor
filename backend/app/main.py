@@ -1,8 +1,8 @@
-from secrets import compare_digest, token_urlsafe
 import hashlib
 import hmac
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from secrets import compare_digest, token_urlsafe
 from typing import Annotated, Any
 
 import httpx
@@ -13,7 +13,16 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_session
 from app.models import Note, User, UserSession
-from app.schemas import AuthOut, LoginIn, NoteIn, NoteOut, RegisterIn, SyncRequest, SyncResponse, UserOut
+from app.schemas import (
+    AuthOut,
+    LoginIn,
+    NoteIn,
+    NoteOut,
+    RegisterIn,
+    SyncRequest,
+    SyncResponse,
+    UserOut,
+)
 
 app = FastAPI(title="At Anchor API", version="0.1.0")
 
@@ -27,8 +36,8 @@ def _session_is_active(user_session: UserSession | None) -> bool:
         return False
     expires_at = user_session.expires_at
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    return expires_at > datetime.now(timezone.utc)
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return expires_at > datetime.now(UTC)
 
 
 def verify_token(
@@ -40,10 +49,14 @@ def verify_token(
     if not expected:
         return
     if authorization is None or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API token"
+        )
     supplied = authorization[7:].strip()
     is_api_token = compare_digest(supplied, expected)
-    user_session = session.scalar(select(UserSession).where(UserSession.token_hash == _token_hash(supplied)))
+    user_session = session.scalar(
+        select(UserSession).where(UserSession.token_hash == _token_hash(supplied))
+    )
     is_session = _session_is_active(user_session)
     if not is_api_token and not is_session:
         raise HTTPException(
@@ -66,7 +79,9 @@ def _password_hash(password: str) -> str:
 def _verify_password(password: str, stored: str) -> bool:
     try:
         algorithm, salt, digest = stored.split("$", 2)
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 310_000).hex()
+        actual = hashlib.pbkdf2_hmac(
+            "sha256", password.encode(), bytes.fromhex(salt), 310_000
+        ).hex()
         return algorithm == "pbkdf2_sha256" and hmac.compare_digest(actual, digest)
     except (ValueError, TypeError):
         return False
@@ -76,7 +91,9 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def current_user(authorization: Annotated[str | None, Header()] = None, session: Session = Depends(get_session)) -> User:
+def current_user(
+    authorization: Annotated[str | None, Header()] = None, session: Session = Depends(get_session)
+) -> User:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Invalid or missing session token")
     digest = _token_hash(authorization[7:].strip())
@@ -89,7 +106,13 @@ def current_user(authorization: Annotated[str | None, Header()] = None, session:
 
 def _new_session(session: Session, user: User) -> AuthOut:
     token = token_urlsafe(32)
-    session.add(UserSession(user_id=user.id, token_hash=_token_hash(token), expires_at=datetime.now(timezone.utc) + SESSION_LIFETIME))
+    session.add(
+        UserSession(
+            user_id=user.id,
+            token_hash=_token_hash(token),
+            expires_at=datetime.now(UTC) + SESSION_LIFETIME,
+        )
+    )
     session.commit()
     return AuthOut(token=token, name=user.name, email=user.email)
 
@@ -101,7 +124,9 @@ def register(payload: RegisterIn, session: SessionDep) -> AuthOut:
         raise HTTPException(status_code=422, detail="Invalid email")
     if session.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=409, detail="Account already exists")
-    user = User(name=payload.name.strip(), email=email, password_hash=_password_hash(payload.password))
+    user = User(
+        name=payload.name.strip(), email=email, password_hash=_password_hash(payload.password)
+    )
     session.add(user)
     session.flush()
     return _new_session(session, user)
@@ -117,9 +142,13 @@ def login(payload: LoginIn, session: SessionDep) -> AuthOut:
 
 
 @auth_router.post("/logout", status_code=204)
-def logout(authorization: Annotated[str | None, Header()] = None, session: Session = Depends(get_session)) -> None:
+def logout(
+    authorization: Annotated[str | None, Header()] = None, session: Session = Depends(get_session)
+) -> None:
     if authorization and authorization.startswith("Bearer "):
-        session.query(UserSession).filter(UserSession.token_hash == _token_hash(authorization[7:].strip())).delete()
+        session.query(UserSession).filter(
+            UserSession.token_hash == _token_hash(authorization[7:].strip())
+        ).delete()
         session.commit()
 
 
@@ -207,7 +236,9 @@ def forecast(
 
 
 def _upsert(session: Session, payload: NoteIn, user_id: int) -> Note:
-    note = session.scalar(select(Note).where(Note.user_id == user_id, Note.client_id == payload.client_id))
+    note = session.scalar(
+        select(Note).where(Note.user_id == user_id, Note.client_id == payload.client_id)
+    )
     if note is None:
         note = Note(**payload.model_dump(), user_id=user_id)
         session.add(note)
@@ -222,7 +253,9 @@ def _serialize(note: Note) -> NoteOut:
 
 
 @router.post("/notes/sync", response_model=SyncResponse)
-def sync_notes(payload: SyncRequest, session: SessionDep, user: Annotated[User, Depends(current_user)]) -> SyncResponse:
+def sync_notes(
+    payload: SyncRequest, session: SessionDep, user: Annotated[User, Depends(current_user)]
+) -> SyncResponse:
     """Идемпотентно принимает заметки клиента и возвращает все заметки сервера."""
     accepted: list[str] = []
     seen: set[str] = set()
@@ -240,7 +273,9 @@ def sync_notes(payload: SyncRequest, session: SessionDep, user: Annotated[User, 
 
 
 @router.post("/notes", response_model=NoteOut, status_code=status.HTTP_201_CREATED)
-def create_note(payload: NoteIn, session: SessionDep, user: Annotated[User, Depends(current_user)]) -> NoteOut:
+def create_note(
+    payload: NoteIn, session: SessionDep, user: Annotated[User, Depends(current_user)]
+) -> NoteOut:
     note = _upsert(session, payload, user.id)
     session.commit()
     session.refresh(note)
@@ -260,7 +295,9 @@ def list_notes(
 
 
 @router.get("/notes/{client_id}", response_model=NoteOut)
-def get_note(client_id: str, session: SessionDep, user: Annotated[User, Depends(current_user)]) -> NoteOut:
+def get_note(
+    client_id: str, session: SessionDep, user: Annotated[User, Depends(current_user)]
+) -> NoteOut:
     note = session.scalar(select(Note).where(Note.client_id == client_id, Note.user_id == user.id))
     if note is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")

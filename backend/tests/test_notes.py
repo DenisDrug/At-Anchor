@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+
 def test_health(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
@@ -39,9 +40,7 @@ def test_invalid_date_is_rejected(client: TestClient, note_payload: dict) -> Non
     assert response.status_code == 422
 
 
-def test_invalid_catch_values_are_rejected(
-    client: TestClient, note_payload: dict
-) -> None:
+def test_invalid_catch_values_are_rejected(client: TestClient, note_payload: dict) -> None:
     note_payload["fish_count"] = -1
     assert client.post("/api/v1/notes", json=note_payload).status_code == 422
 
@@ -75,9 +74,7 @@ def test_sync_accepts_notes_and_returns_all(client: TestClient, note_payload: di
     )
     assert response.status_code == 200
     body = response.json()
-    assert sorted(body["accepted"]) == sorted(
-        [note_payload["client_id"], second["client_id"]]
-    )
+    assert sorted(body["accepted"]) == sorted([note_payload["client_id"], second["client_id"]])
     assert len(body["notes"]) == 2
     assert body["notes"][0]["date"] == "2026-12-01"
 

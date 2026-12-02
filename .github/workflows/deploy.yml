@@ -70,6 +70,18 @@ jobs:
             printf 'DEPLOY_KNOWN_HOSTS_FILE=%s\n' "$ssh_dir/known_hosts"
           } >> "$GITHUB_ENV"
 
+      - name: Verify server environment exists when no secret is configured
+        if: ${{ env.AT_ANCHOR_ENV == '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$DEPLOY_KEY_FILE" -p "$DEPLOY_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            'if [ ! -s "$HOME/apps/at-anchor/.env" ]; then echo "Deployment stopped: configure AT_ANCHOR_ENV or create ~/apps/at-anchor/.env before deploying." >&2; exit 1; fi'
+
       - name: Create project directory and copy sources
         shell: bash
         run: |
@@ -91,7 +103,7 @@ jobs:
               -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
               "$DEPLOY_USER@$DEPLOY_HOST" \
-              'mkdir -p "$HOME/at-anchor" && tar -xzf - -C "$HOME/at-anchor"'
+              'mkdir -p "$HOME/apps/at-anchor" && tar -xzf - -C "$HOME/apps/at-anchor"'
 
       - name: Install server environment if configured
         if: ${{ env.AT_ANCHOR_ENV != '' }}
@@ -103,7 +115,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            'umask 077; tmp="$HOME/at-anchor/.env.new"; cat > "$tmp" && mv "$tmp" "$HOME/at-anchor/.env"'
+            'umask 077; tmp="$HOME/apps/at-anchor/.env.new"; cat > "$tmp" && mv "$tmp" "$HOME/apps/at-anchor/.env"'
 
       - name: Build, start, and check API
         shell: bash
@@ -115,7 +127,7 @@ jobs:
             -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
             "$DEPLOY_USER@$DEPLOY_HOST" 'sh -s' <<'REMOTE'
           set -eu
-          cd "$HOME/at-anchor"
+          cd "$HOME/apps/at-anchor"
           if [ ! -s .env ]; then
             echo 'Deployment stopped: no server .env exists and AT_ANCHOR_ENV is not set.' >&2
             exit 1

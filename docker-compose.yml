@@ -23,7 +23,7 @@ services:
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-at_anchor}:${POSTGRES_PASSWORD:-at_anchor}@db:5432/${POSTGRES_DB:-at_anchor}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-at_anchor}:${POSTGRES_PASSWORD:-at_anchor}@db:5432/${POSTGRES_DB:-at_anchor}}
       API_TOKEN: ${API_TOKEN:-}
       OWM_API_KEY: ${OWM_API_KEY:-}
     ports:

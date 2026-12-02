@@ -83,9 +83,7 @@ def test_forecast_proxies_openweathermap(client: TestClient, monkeypatch) -> Non
 def test_forecast_requires_server_key(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr(settings, "owm_api_key", "")
 
-    response = client.get(
-        "/api/v1/forecast", params={"lat": 53.9, "lon": 25.2}
-    )
+    response = client.get("/api/v1/forecast", params={"lat": 53.9, "lon": 25.2})
     assert response.status_code == 503
 
 
@@ -98,14 +96,8 @@ def test_forecast_rejects_invalid_count(client: TestClient) -> None:
 
 
 def test_weather_rejects_invalid_coordinates(client: TestClient) -> None:
-    assert (
-        client.get("/api/v1/weather", params={"lat": 91, "lon": 0}).status_code
-        == 422
-    )
-    assert (
-        client.get("/api/v1/weather", params={"lat": 0, "lon": 181}).status_code
-        == 422
-    )
+    assert client.get("/api/v1/weather", params={"lat": 91, "lon": 0}).status_code == 422
+    assert client.get("/api/v1/weather", params={"lat": 0, "lon": 181}).status_code == 422
 
 
 def test_weather_reports_upstream_failure(client: TestClient, monkeypatch) -> None:
@@ -120,9 +112,7 @@ def test_weather_reports_upstream_failure(client: TestClient, monkeypatch) -> No
     assert response.status_code == 502
 
 
-def test_weather_requires_token_when_configured(
-    client: TestClient, monkeypatch
-) -> None:
+def test_weather_requires_token_when_configured(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr(settings, "api_token", "secret-token")
 
     response = client.get("/api/v1/weather", params={"lat": 53.9, "lon": 25.2})
