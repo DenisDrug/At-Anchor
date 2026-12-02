@@ -47,3 +47,25 @@ class SyncRequest(BaseModel):
 class SyncResponse(BaseModel):
     accepted: list[str]
     notes: list[NoteOut]
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AuthOut(BaseModel):
+    token: str
+    name: str
+    email: str
+
+
+class UserOut(BaseModel):
+    name: str
+    email: str

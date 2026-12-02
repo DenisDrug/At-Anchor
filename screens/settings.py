@@ -10,11 +10,12 @@ from pathlib import Path
 
 from kivy.app import App
 from kivy.core.window import Window
-from kivy.properties import StringProperty
+from kivy.properties import BooleanProperty, StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 from plyer import filechooser
 
+from utils import accounts
 from utils import preferences
 from utils import units as unit_utils
 from utils.sync_runner import sync_async
@@ -27,9 +28,13 @@ class SettingsScreen(Screen):
     avatar_source = StringProperty("")
     units_summary = StringProperty("")
     notifications_summary = StringProperty("")
+    guest = BooleanProperty(True)
+    account_name = StringProperty("")
+    account_email = StringProperty("")
     _updating_theme = False
 
     def on_pre_enter(self, *args):
+        self._refresh_account()
         # Программная установка переключателя не должна сохранять настройку
         # и показывать toast — это делает только действие пользователя.
         self._updating_theme = True
@@ -42,6 +47,12 @@ class SettingsScreen(Screen):
         self.avatar_source = path if path and Path(path).is_file() else ""
         self._refresh_avatar_status()
         self._refresh_summaries()
+
+    def _refresh_account(self):
+        user = accounts.current_user()
+        self.guest = user is None
+        self.account_name = str(user["name"]) if user else ""
+        self.account_email = str(user["email"]) if user else ""
 
     def _refresh_summaries(self):
         self.units_summary = unit_utils.summary(preferences.units())
@@ -66,6 +77,20 @@ class SettingsScreen(Screen):
 
     def go_notifications(self):
         self.manager.current = "notifications"
+
+    def open_account(self):
+        if self.guest:
+            self.manager.current = "login"
+            return
+        toast("Вы уже вошли в аккаунт")
+
+    def logout(self):
+        accounts.logout()
+        self._refresh_account()
+        app = App.get_running_app()
+        if app is not None and app.root is not None:
+            app.root.refresh_account()
+        toast("Вы вышли из аккаунта")
 
     def sync_now(self):
         if not preferences.backend_url():

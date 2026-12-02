@@ -22,6 +22,44 @@
                 spacing: dp(10)
 
                 SeaCard:
+                    opacity: 1 if root.guest else 0
+                    height: self.minimum_height if root.guest else 0
+                    padding: dp(12) if root.guest else 0
+                    spacing: dp(8) if root.guest else 0
+                    disabled: not root.guest
+
+                    Label:
+                        text: 'Гостевой режим'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(16)
+                        color: app.palette.text
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'left'
+
+                    Label:
+                        text: 'Данные не сохраняются, другое место для погоды выбрать нельзя.'
+                        font_name: 'Manrope'
+                        font_size: sp(12)
+                        color: app.palette.muted
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: 'left'
+
+                    SeaButton:
+                        text: 'Войти или создать аккаунт'
+                        height: dp(42)
+                        action: root.open_account
+
+                SeaCard:
+                    opacity: 1 if not root.guest else 0
+                    height: self.minimum_height if not root.guest else 0
+                    padding: dp(12) if not root.guest else 0
+                    spacing: dp(8) if not root.guest else 0
+                    disabled: root.guest
+
                     MDBoxLayout:
                         orientation: 'horizontal'
                         size_hint_y: None
@@ -54,7 +92,7 @@
                             height: self.minimum_height
 
                             Label:
-                                text: 'Мой профиль'
+                                text: root.account_name
                                 font_name: 'ManropeExtraBold'
                                 font_size: sp(18)
                                 color: app.palette.text
@@ -76,6 +114,17 @@
                                 halign: 'left'
                                 valign: 'middle'
 
+                            Label:
+                                text: root.account_email
+                                font_name: 'Manrope'
+                                font_size: sp(12)
+                                color: app.palette.muted
+                                size_hint_y: None
+                                height: self.texture_size[1]
+                                text_size: self.width, None
+                                halign: 'left'
+                                valign: 'middle'
+
                     MDBoxLayout:
                         orientation: 'horizontal'
                         size_hint_y: None
@@ -86,14 +135,22 @@
                             text: 'Выбрать фото'
                             icon: 'camera'
                             action: root.choose_avatar
-                            size_hint_x: .62
+                            size_hint_x: .38
 
                         SeaButton:
                             text: 'Удалить'
                             icon: 'trash-can-outline'
                             filled: False
                             action: root.clear_avatar
-                            size_hint_x: .38
+                            size_hint_x: .30
+                            padding: dp(8), 0
+
+                        SeaButton:
+                            text: 'Выйти'
+                            icon: 'logout'
+                            filled: False
+                            action: root.logout
+                            size_hint_x: .32
                             padding: dp(8), 0
 
                 Widget:

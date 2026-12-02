@@ -52,4 +52,4 @@ class LoginScreen(Screen):
         self.manager.current = "register"
 
     def google_login(self):
-        toast("Вход через Google пока не подключён")
+        toast("Вход через Google требует настройки OAuth-провайдера")

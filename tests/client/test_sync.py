@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import utils.db as db  # noqa: E402
 import utils.preferences as preferences  # noqa: E402
 import utils.sync as sync  # noqa: E402
+import utils.accounts as accounts  # noqa: E402
 
 
 class SyncTestCase(unittest.TestCase):
@@ -131,6 +132,20 @@ class SyncTestCase(unittest.TestCase):
     def test_sync_without_server_is_reported(self):
         with self.assertRaises(sync.SyncError):
             sync.sync_notes()
+
+    def test_auth_persists_only_session_token_and_logout_keeps_offline_notes(self):
+        preferences.save_backend("http://example.test:8000")
+        with mock.patch.object(accounts.api, "register", return_value={"token": "session-token", "name": "Тест", "email": "a@example.test"}):
+            accounts.register("Тест", "a@example.test", "password123", "password123")
+        saved = (self.data_dir / "backend.json").read_text(encoding="utf-8")
+        self.assertIn("session-token", saved)
+        self.assertNotIn("password123", saved)
+        note_id = db.add_note(date="2026-12-01", time="08:00")
+        with mock.patch.object(accounts.api, "logout"):
+            accounts.logout()
+        self.assertEqual(preferences.backend_token(), "")
+        self.assertEqual(preferences.backend_url(), "http://example.test:8000")
+        self.assertEqual(db.pending_notes()[0]["client_id"], note_id)
 
     def test_local_note_is_pending_and_has_client_id(self):
         client_id = db.add_note(date="2026-12-03", time="06:00")

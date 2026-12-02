@@ -46,6 +46,8 @@ def _request(method: str, path: str, payload: dict | None = None) -> dict:
             detail = str(body["detail"])
         raise ApiError(detail or f"Сервер вернул ошибку HTTP {response.status_code}")
 
+    if response.status_code == 204:
+        return {}
     try:
         data = response.json()
     except ValueError as exc:
@@ -58,6 +60,22 @@ def _request(method: str, path: str, payload: dict | None = None) -> dict:
 def sync_notes(notes: list[dict]) -> dict:
     """Отправляет локальные заметки и получает все заметки сервера."""
     return _request("POST", "/api/v1/notes/sync", {"notes": notes})
+
+
+def register(name: str, email: str, password: str) -> dict:
+    return _request("POST", "/api/v1/auth/register", {"name": name, "email": email, "password": password})
+
+
+def login(email: str, password: str) -> dict:
+    return _request("POST", "/api/v1/auth/login", {"email": email, "password": password})
+
+
+def logout() -> None:
+    _request("POST", "/api/v1/auth/logout")
+
+
+def me() -> dict:
+    return _request("GET", "/api/v1/auth/me")
 
 
 def weather(

@@ -33,6 +33,8 @@ def client() -> Generator[TestClient, None, None]:
 
     app.dependency_overrides[get_session] = override
     with TestClient(app) as test_client:
+        response = test_client.post("/api/v1/auth/register", json={"name": "Тест", "email": "fixture@example.test", "password": "password123"})
+        test_client.headers["Authorization"] = f"Bearer {response.json()['token']}"
         yield test_client
     app.dependency_overrides.clear()
 

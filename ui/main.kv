@@ -184,12 +184,11 @@
                 on_release: root.guest_blocked() if self.locked else root.go('archive')
 
             NavItem:
-                icon: 'map-marker'
+                icon: 'map-marker-outline'
                 text: 'Локации'
                 screen: 'locations'
+                active: scr_mngr.current == 'locations'
                 locked: root.guest
-                opacity: .55 if root.guest else 0
-                height: dp(48) if root.guest else 0
                 on_release: root.guest_blocked() if self.locked else root.go('locations')
 
             Widget:
@@ -209,7 +208,7 @@
             NavItem:
                 icon: 'weather-partly-cloudy'
                 text: 'Погода'
-                subtitle: 'только ваше место'
+                subtitle: 'только ваше место' if root.guest else ''
                 screen: 'weather'
                 active: scr_mngr.current == 'weather'
                 on_release: app.root.go('weather')

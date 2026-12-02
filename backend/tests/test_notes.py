@@ -1,8 +1,5 @@
 from fastapi.testclient import TestClient
 
-from app.config import settings
-
-
 def test_health(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
@@ -101,20 +98,6 @@ def test_sync_accepts_notes_and_returns_all(client: TestClient, note_payload: di
     assert updated["notes"][0]["bait"] == "Червь"
 
 
-def test_token_is_required_when_configured(
-    client: TestClient, note_payload: dict, monkeypatch
-) -> None:
-    monkeypatch.setattr(settings, "api_token", "secret-token")
-
-    assert client.get("/health").status_code == 200
+def test_note_endpoints_require_a_session(client: TestClient) -> None:
+    client.headers.pop("Authorization")
     assert client.get("/api/v1/notes").status_code == 401
-    assert (
-        client.get("/api/v1/notes", headers={"Authorization": "Bearer wrong"}).status_code
-        == 401
-    )
-
-    authorized = client.get(
-        "/api/v1/notes",
-        headers={"Authorization": "Bearer secret-token"},
-    )
-    assert authorized.status_code == 200

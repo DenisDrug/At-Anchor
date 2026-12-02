@@ -179,7 +179,7 @@ def backend_url() -> str:
 
 
 def backend_token() -> str:
-    value = os.environ.get("DIARY_API_TOKEN") or _read().get("token") or ""
+    value = _read().get("token") or os.environ.get("DIARY_API_TOKEN") or ""
     return str(value).strip()
 
 
@@ -195,3 +195,17 @@ def save_backend(url: str, token: str = "") -> None:
         return
 
     _write_private(path, {"url": url, "token": token})
+
+
+def save_session_token(token: str) -> None:
+    path = _settings_path()
+    data = _read(path)
+    data["token"] = str(token or "").strip()
+    if data["token"]:
+        _write_private(path, data)
+    else:
+        data.pop("token", None)
+        if data.get("url"):
+            _write_private(path, data)
+        elif path.exists():
+            path.unlink()
