@@ -1,4 +1,5 @@
 #:kivy 2.3.0
+#:import Window kivy.core.window.Window
 
 <AuthLink@Button>:
     background_normal: ''
@@ -53,7 +54,7 @@
     size_hint_y: None
     height: self.minimum_height
     size_hint_x: None
-    width: min(app.root.width - dp(32), dp(520))
+    width: min(Window.width - dp(32), dp(520))
     pos_hint: {'center_x': .5}
     padding: 0, dp(4), 0, dp(28)
     spacing: dp(10)
