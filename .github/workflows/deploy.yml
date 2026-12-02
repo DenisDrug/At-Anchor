@@ -1,3 +1,4 @@
+
 name: Deploy At Anchor
 
 on:
@@ -24,13 +25,14 @@ jobs:
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
+
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-      AT_ANCHOR_ENV: ${{ secrets.AT_ANCHOR_ENV }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+
     steps:
       - name: Check out tested revision
         uses: actions/checkout@v4
@@ -41,18 +43,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           missing=()
           for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
             if [[ -z "${!name}" ]]; then
               missing+=("$name")
             fi
           done
+
           if ((${#missing[@]})); then
-            printf '::error::Configure these repository Actions secrets: %s\n' "${missing[*]}"
+            printf '::error::Missing secrets: %s\n' "${missing[*]}"
             exit 1
           fi
+
           if ! [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]]; then
-            echo '::error::DEPLOY_PORT must be a numeric SSH port.'
+            echo '::error::DEPLOY_PORT must be numeric.'
             exit 1
           fi
 
@@ -60,32 +65,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           ssh_dir="$RUNNER_TEMP/at-anchor-ssh"
           install -d -m 700 "$ssh_dir"
+
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/id_deploy"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
           chmod 600 "$ssh_dir/id_deploy" "$ssh_dir/known_hosts"
+
           {
             printf 'DEPLOY_KEY_FILE=%s\n' "$ssh_dir/id_deploy"
             printf 'DEPLOY_KNOWN_HOSTS_FILE=%s\n' "$ssh_dir/known_hosts"
           } >> "$GITHUB_ENV"
 
-      - name: Verify server environment exists when no secret is configured
-        if: ${{ env.AT_ANCHOR_ENV == '' }}
+      - name: Verify server environment
         shell: bash
         run: |
           set -euo pipefail
+
           ssh -i "$DEPLOY_KEY_FILE" -p "$DEPLOY_PORT" \
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            'if [ ! -s "/opt/apps/at-anchor/.env" ]; then echo "Deployment stopped: configure AT_ANCHOR_ENV or create /opt/apps/at-anchor/.env before deploying." >&2; exit 1; fi'
+            'test -s /opt/apps/at-anchor/.env || { echo "ERROR: /opt/apps/at-anchor/.env is missing or empty" >&2; exit 1; }'
 
       - name: Create project directory and copy sources
         shell: bash
         run: |
           set -euo pipefail
+
           tar -czf - \
             --exclude='./.git' \
             --exclude='./.env' \
@@ -103,46 +113,46 @@ jobs:
               -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
               "$DEPLOY_USER@$DEPLOY_HOST" \
-              'mkdir -p "/opt/apps/at-anchor" && tar -xzf - -C "/opt/apps/at-anchor"'
-
-      - name: Install server environment if configured
-        if: ${{ env.AT_ANCHOR_ENV != '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s' "$AT_ANCHOR_ENV" | ssh -i "$DEPLOY_KEY_FILE" -p "$DEPLOY_PORT" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            'umask 077; tmp="/opt/apps/at-anchor/.env.new"; cat > "$tmp" && mv "$tmp" "/opt/apps/at-anchor/.env"'
+              'mkdir -p /opt/apps/at-anchor && tar -xzf - -C /opt/apps/at-anchor'
 
       - name: Build, start, and check API
         shell: bash
         run: |
           set -euo pipefail
+
           ssh -i "$DEPLOY_KEY_FILE" -p "$DEPLOY_PORT" \
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
             "$DEPLOY_USER@$DEPLOY_HOST" 'sh -s' <<'REMOTE'
+
           set -eu
-          cd "/opt/apps/at-anchor"
+
+          cd /opt/apps/at-anchor
+
           if [ ! -s .env ]; then
-            echo 'Deployment stopped: no server .env exists and AT_ANCHOR_ENV is not set.' >&2
+            echo 'ERROR: .env is missing.' >&2
             exit 1
           fi
+
           docker compose up -d --build
+
           attempt=0
           while [ "$attempt" -lt 30 ]; do
-            if docker compose exec -T api python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)' >/dev/null 2>&1; then
+            if docker compose exec -T api python -c \
+              'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)' \
+              >/dev/null 2>&1; then
+
               echo 'At Anchor API is healthy.'
               exit 0
             fi
+
             attempt=$((attempt + 1))
             sleep 2
           done
+
           docker compose ps
           echo 'At Anchor API did not become healthy.' >&2
           exit 1
+
           REMOTE
