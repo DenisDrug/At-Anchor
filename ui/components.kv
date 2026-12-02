@@ -132,8 +132,7 @@
         theme_text_color: 'Custom'
         text_color: app.palette.accent_ink
         pos_hint: {'center_x': .5, 'center_y': .5}
-    on_release:
-        if root.action: root.action()
+    on_release: root.action() if root.action else None
 
 <PasswordField>:
     size_hint_y: None

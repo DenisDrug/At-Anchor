@@ -64,6 +64,28 @@ API_TOKEN=длинный_случайный_токен
 и укажите в приложении `http://<IP-компьютера>:8010`. Не выставляйте API в
 интернет без HTTPS и reverse proxy.
 
+## Деплой backend через GitHub Actions
+
+Workflow `Deploy At Anchor` запускается после успешного CI на `master` или
+вручную через GitHub Actions. Он копирует проект в `~/at-anchor` на сервере,
+создавая каталог при необходимости, затем выполняет `docker compose up -d
+--build` и проверяет `/health`. `.env`, виртуальное окружение и локальные базы
+данных из рабочей копии не копируются.
+
+В Settings → Secrets and variables → Actions задайте repository secrets:
+
+- `DEPLOY_HOST` — адрес сервера;
+- `DEPLOY_USER` — SSH-пользователь с правом записи в свой домашний каталог и
+  запуска Docker Compose;
+- `DEPLOY_SSH_KEY` — приватный SSH-ключ пользователя;
+- `DEPLOY_KNOWN_HOSTS` — заранее проверенная запись SSH host key сервера.
+
+При необходимости задайте Actions variable `DEPLOY_PORT` (по умолчанию `22`).
+Чтобы автоматически создать/обновлять серверный `.env`, добавьте secret
+`AT_ANCHOR_ENV` с полным содержимым файла. Если его нет, workflow сохраняет
+существующий серверный `.env` и останавливается с ошибкой, если файла нет.
+Не используйте публичный HTTP bind без HTTPS и reverse proxy.
+
 Полезные команды:
 
 ```bash
