@@ -50,6 +50,9 @@ android.archs = arm64-v8a, armeabi-v7a
 # авто-принятие лицензий SDK в CI
 android.accept_sdk_license = True
 
+# Локальный рецепт ставит официальный sdist KivyMD 1.2.0 в Android site-packages.
+p4a.local_recipes = ./p4a-recipes
+
 # Зафиксированная версия p4a: содержит рецепт Kivy 2.3.1 и pyjnius 1.7.0.
 p4a.branch = develop
 p4a.commit = 699e62353398b08aaa18eb6695b6cc49c4628f69
