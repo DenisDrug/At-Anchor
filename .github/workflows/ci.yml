@@ -51,6 +51,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space
+        # Android SDK/NDK и сборка занимают много гигабайт.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
