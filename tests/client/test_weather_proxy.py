@@ -35,6 +35,10 @@ class WeatherProxyTestCase(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+        patcher = mock.patch.object(preferences, "DEFAULT_BACKEND_URL", "")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
         patcher = mock.patch.dict(os.environ, {}, clear=False)
         patcher.start()
         self.addCleanup(patcher.stop)

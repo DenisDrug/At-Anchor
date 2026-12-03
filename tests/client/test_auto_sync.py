@@ -44,6 +44,7 @@ class AutoSyncTestCase(unittest.TestCase):
         for patcher in (
             mock.patch.object(db, "user_data_dir", return_value=self.data_dir),
             mock.patch.object(preferences, "user_data_dir", return_value=self.data_dir),
+            mock.patch.object(preferences, "DEFAULT_BACKEND_URL", ""),
             mock.patch.dict(os.environ, {}, clear=False),
         ):
             patcher.start()

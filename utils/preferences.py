@@ -24,9 +24,9 @@ DEFAULT_NOTIFICATIONS = {
 
 # Адрес backend по умолчанию, зашиваемый в сборку. Впишите сюда, например,
 # "https://api.example.com" или "http://192.168.1.10:8010".
-# Для текущего сервера планируется "https://148-253-210-198.sslip.io".
+# Для текущего сервера: "https://148-253-210-198.sslip.io".
 # Переопределяется переменной DIARY_API_URL и приватным backend.json.
-DEFAULT_BACKEND_URL = ""
+DEFAULT_BACKEND_URL = "https://148-253-210-198.sslip.io"
 
 
 def user_data_dir() -> pathlib.Path:
