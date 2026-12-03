@@ -26,7 +26,8 @@ source.exclude_patterns = *.pyc, *.pyo, .DS_Store, .env, *.key, *.pem, *.jks, *.
 
 # -------------------------------------------------------------------------
 # Зависимости Python
-requirements = python3, kivy==2.3.0, kivymd==1.2.0, requests>=2.31, plyer>=2.1
+# Kivy 2.3.1 supports CPython 3.13; Kivy 2.3.0 fails against Python 3.14 headers.
+requirements = python3==3.13.18, hostpython3==3.13.18, kivy==2.3.1, kivymd==1.2.0, requests>=2.31, plyer>=2.1
 
 # -------------------------------------------------------------------------
 # Графика и ориентация
@@ -42,15 +43,16 @@ android.permissions = CAMERA, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, ACC
 android.minapi = 24
 # target SDK (Android 16)
 android.api = 36
-# NDK не задаём: buildozer берёт рекомендованную p4a версию
-# android.ndk = 28c
+# Используем ту же версию NDK, что и в упавшей сборке.
+android.ndk = 28c
 # 64-/32-битные ARM
 android.archs = arm64-v8a, armeabi-v7a
 # авто-принятие лицензий SDK в CI
 android.accept_sdk_license = True
 
-# (опционально) ветка p4a с Python 3.11
-# p4a.branch = develop
+# Зафиксированная версия p4a: содержит рецепт Kivy 2.3.1 и pyjnius 1.7.0.
+p4a.branch = develop
+p4a.commit = 699e62353398b08aaa18eb6695b6cc49c4628f69
 
 # Если нужно release-подпись, распакуйте и пропишите:
 # android.release_keystore = keystore.jks
