@@ -22,6 +22,7 @@ from utils.db import init_db
 from utils.preferences import dark_theme_enabled
 from utils.reminders import notify_if_due
 from utils.theme import palette
+from ui.components import GuestAccountButton  # noqa: F401 (регистрация KV)
 
 # Обязательно импортируем классы экранов,
 # чтобы парсер .kv их «узнал»

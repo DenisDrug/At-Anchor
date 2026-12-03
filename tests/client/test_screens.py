@@ -22,6 +22,7 @@ from kivymd.app import MDApp  # noqa: E402
 import utils.db as db  # noqa: E402
 import utils.preferences as preferences  # noqa: E402
 from utils.theme import palette  # noqa: E402
+from ui.components import GuestAccountButton  # noqa: E402
 
 add_note_screen = importlib.import_module("screens.add_note")
 archive_screen = importlib.import_module("screens.archive")
@@ -271,6 +272,37 @@ class ScreenTestCase(unittest.TestCase):
 
         settings.go_notifications()
         self.assertEqual(self.screens.current, "notifications")
+
+    def test_guest_sidebar_login_button_survives_repeated_taps(self):
+        button = next(
+            widget
+            for widget in self.root.walk()
+            if isinstance(widget, GuestAccountButton)
+            and getattr(widget.action, "__self__", None) is self.root
+        )
+        self.root.guest = True
+
+        with mock.patch.object(self.root, "close_nav_drawer"):
+            for _ in range(2):
+                self.screens.current = "weather"
+                button.trigger_action(duration=0)
+                self.assertEqual(self.screens.current, "login")
+                self.assertIsNotNone(button.action)
+
+    def test_guest_settings_login_button_survives_repeated_taps(self):
+        settings = self.screens.get_screen("settings")
+        button = next(
+            widget
+            for widget in settings.walk()
+            if isinstance(widget, GuestAccountButton)
+        )
+        settings.guest = True
+
+        for _ in range(2):
+            self.screens.current = "settings"
+            button.trigger_action(duration=0)
+            self.assertEqual(self.screens.current, "login")
+            self.assertIsNotNone(button.action)
 
     def test_units_screen_changes_preference(self):
         units = self.screens.get_screen("units")

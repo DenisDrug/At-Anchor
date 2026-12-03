@@ -80,7 +80,9 @@ class SettingsScreen(Screen):
 
     def open_account(self):
         if self.guest:
-            self.manager.current = "login"
+            manager = self.manager
+            if manager is not None and manager.has_screen("login"):
+                manager.current = "login"
             return
         toast("Вы уже вошли в аккаунт")
 

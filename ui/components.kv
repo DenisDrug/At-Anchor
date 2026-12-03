@@ -445,7 +445,7 @@
     height: dp(52)
     padding: dp(16), 0
     spacing: dp(8)
-    on_release: root.action()
+    on_release: root.action() if root.action else None
     canvas.before:
         Color:
             rgba: app.palette.accent if root.filled else (0, 0, 0, 0)
