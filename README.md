@@ -35,7 +35,8 @@ backend/app/                     FastAPI, SQLAlchemy, Alembic
 backend/migrations/              миграции PostgreSQL
 backend/tests/                   pytest
 tests/client/                    unittest для БД, синхронизации и экранов
-.github/workflows/ci.yml         CI: pytest, ruff, client tests, APK вручную
+.github/workflows/ci.yml         CI: pytest, ruff и клиентские тесты
+.github/workflows/android.yml    ручная сборка debug APK
 docker-compose.yml               PostgreSQL + API
 ```
 
@@ -187,8 +188,8 @@ python3 -m unittest discover -s tests/client -t . -v
 ```
 
 CI на GitHub Actions проверяет backend (ruff + pytest) и клиент (unittest под
-xvfb). Сборка APK — отдельная задача `android`, запускается вручную через
-`workflow_dispatch`.
+xvfb). Ручная сборка APK запускается в Actions через workflow `Android APK`:
+откройте его и нажмите **Run workflow** на нужной ветке.
 
 ## Погода и ключ OpenWeatherMap
 
@@ -247,8 +248,8 @@ debug-сборки может потребовать удаления прило
 
 `backend/`, `tests/`, `.github/`, `.env`, ключи и runtime-БД исключены из APK.
 Перед сборкой задайте адрес API в `DEFAULT_BACKEND_URL`
-(`utils/preferences.py`). В CI ручная задача `android` собирает debug APK и
-публикует артефакт `at-anchor-debug-apk`.
+(`utils/preferences.py`). Workflow `Android APK` собирает debug APK и
+публикует артефакт `at-anchor-debug-apk` на 14 дней.
 
 ## Текущее состояние
 
