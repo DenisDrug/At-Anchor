@@ -59,7 +59,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y autoconf automake libtool pkg-config cmake \
             git zip unzip openjdk-17-jdk zlib1g-dev libncurses-dev \
-            libffi-dev libssl-dev libltdl-dev python3-dev
+            libffi-dev libssl-dev libltdl-dev python3-dev \
+            libbz2-dev libreadline-dev libsqlite3-dev libgdbm-dev liblzma-dev
           python -m pip install buildozer 'cython<3'
       - name: Build debug APK
         run: buildozer -v android debug
