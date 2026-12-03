@@ -7,7 +7,6 @@ class KivyMDRecipe(PythonRecipe):
     sha256sum = "2d33e2c59259998e93aee55acde647a4a20e5a0f962469db24ee4c9ec586962e"
 
     depends = ["pillow"]
-    python_depends = ["materialcolor"]
     site_packages_name = "kivymd"
 
 
