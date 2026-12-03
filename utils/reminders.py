@@ -75,7 +75,7 @@ def _send(title: str, message: str, sound: bool, vibration: bool) -> None:
         notification.notify(
             title=title,
             message=message,
-            app_name="At Anchor",
+            app_name="На Якоре",
             timeout=10,
         )
         return
@@ -125,7 +125,7 @@ def notify_if_due(now: datetime | None = None) -> str | None:
         )
 
     _send(
-        "At Anchor",
+        "На Якоре",
         message,
         bool(settings.get("sound")),
         bool(settings.get("vibration")),

@@ -242,3 +242,38 @@ def recent_notes(limit: int = 50) -> list[sqlite3.Row]:
             "SELECT * FROM notes ORDER BY date DESC, time DESC, id DESC LIMIT ?",
             (int(limit),),
         ).fetchall()
+
+
+def notes_by_location(location: str) -> list[sqlite3.Row]:
+    """Все уловы для точки; сравнение без учёта регистра и пробелов."""
+    name = str(location or "").strip()
+    if not name:
+        return []
+    with closing(_connect()) as conn:
+        return conn.execute(
+            """
+            SELECT * FROM notes
+            WHERE TRIM(COALESCE(location, '')) = ? COLLATE NOCASE
+            ORDER BY date DESC, time DESC, id DESC
+            """,
+            (name,),
+        ).fetchall()
+
+
+def locations() -> list[dict]:
+    """Сводка по местам: число записей, рыб и дата последнего улова."""
+    with closing(_connect()) as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                TRIM(location) AS location,
+                COUNT(*) AS catches,
+                COALESCE(SUM(fish_count), 0) AS fish_count,
+                MAX(date) AS last_date
+            FROM notes
+            WHERE TRIM(COALESCE(location, '')) <> ''
+            GROUP BY TRIM(location) COLLATE NOCASE
+            ORDER BY last_date DESC, location COLLATE NOCASE
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]

@@ -1,15 +1,20 @@
 [app]
 # -------------------------------------------------------------------------
 # Базовая информация
-title = At Anchor
-package.name = fishingdiary            # только a-z 0-9 _
-package.domain = org.yourname          # произвольный обратный DNS
-version = 0.1.0                        # версионирование SemVer
+title = На Якоре
+# package.name: только a-z 0-9 _
+package.name = app
+# произвольный обратный DNS; итоговый id — com.atanchor.app
+package.domain = com.atanchor
+# версионирование SemVer
+version = 1.0.0
+# versionCode для Android
+android.numeric_version = 1
 
 # -------------------------------------------------------------------------
 # Исходники и ресурсы
 source.dir = .
-source.include_exts = py, kv, json, jpg, png, mp4
+source.include_exts = py, kv, json, jpg, png, mp4, ttf, otf
 
 # Не упаковывать в APK секреты, runtime-БД и служебные каталоги.
 source.exclude_dirs = .git, .github, .idea, __pycache__, .venv, venv, tests, docs, backend, harness, .pytest_cache, .ruff_cache
@@ -21,32 +26,28 @@ source.exclude_patterns = *.pyc, *.pyo, .DS_Store, .env, *.key, *.pem, *.jks, *.
 
 # -------------------------------------------------------------------------
 # Зависимости Python
-requirements = \
-    python3, \
-    kivy==2.3.0, \
-    kivymd==1.2.0, \
-    requests>=2.31, \
-    plyer>=2.1
+requirements = python3, kivy==2.3.0, kivymd==1.2.0, requests>=2.31, plyer>=2.1
 
 # -------------------------------------------------------------------------
 # Графика и ориентация
 orientation = portrait
-fullscreen   = 1                       # скрыть статус-бар
+# скрыть статус-бар
+fullscreen = 1
 
 # -------------------------------------------------------------------------
 # Android-настройки
-android.permissions = \
-    CAMERA, \
-    WRITE_EXTERNAL_STORAGE, \
-    READ_EXTERNAL_STORAGE, \
-    ACCESS_FINE_LOCATION, \
-    ACCESS_COARSE_LOCATION, \
-    INTERNET
+android.permissions = CAMERA, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, INTERNET
 
-android.minapi   = 21                  # (Android 5.0)
-android.sdk      = 33                  # targeted SDK; перед публикацией в Play обновить до актуального требования API
-android.ndk      = 25b
-android.arch     = armeabi-v7a, arm64-v8a   # 32-/64-битные ARM
+# Android 7.0
+android.minapi = 24
+# target SDK (Android 16)
+android.api = 36
+# NDK не задаём: buildozer берёт рекомендованную p4a версию
+# android.ndk = 28c
+# 64-/32-битные ARM
+android.archs = arm64-v8a, armeabi-v7a
+# авто-принятие лицензий SDK в CI
+android.accept_sdk_license = True
 
 # (опционально) ветка p4a с Python 3.11
 # p4a.branch = develop
@@ -63,12 +64,12 @@ android.arch     = armeabi-v7a, arm64-v8a   # 32-/64-битные ARM
 
 # -------------------------------------------------------------------------
 # Прочее
-# игнорируемые файлы Git-/SVN-контроля
-android.skip_update = True
-copy_libs = 1
+# Не пропускать установку/обновление компонентов Android SDK в CI.
+android.skip_update = False
+android.copy_libs = 1
 
 [buildozer]
-log_level   = 2
+log_level = 2
 warn_on_root = 1
 # Сбрасывать предыдущую сборку каждый раз
 # (0 = быстрее, 1 = чище)

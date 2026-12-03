@@ -1,0 +1,152 @@
+#:kivy 2.3.0
+
+<LocationCard>:
+    orientation: 'horizontal'
+    size_hint_y: None
+    fixed_height: dp(82)
+    padding: dp(14)
+    spacing: dp(12)
+    canvas.before:
+        Color:
+            rgba: app.palette.surface_alt if root.state == 'down' else app.palette.surface
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(18)]
+        Color:
+            rgba: app.palette.border
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(18))
+            width: dp(1)
+    on_release:
+        if root.action: root.action()
+
+    MDFloatLayout:
+        size_hint: None, None
+        size: dp(46), dp(46)
+        pos_hint: {'center_y': .5}
+
+        canvas.before:
+            Color:
+                rgba: app.palette.surface_alt
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(14)]
+
+        MDIcon:
+            icon: 'map-marker-outline'
+            font_size: sp(24)
+            theme_text_color: 'Custom'
+            text_color: app.palette.teal
+            pos_hint: {'center_x': .5, 'center_y': .5}
+
+    MDBoxLayout:
+        orientation: 'vertical'
+        spacing: dp(2)
+        pos_hint: {'center_y': .5}
+        size_hint_y: None
+        height: self.minimum_height
+
+        Label:
+            text: root.name
+            font_name: 'ManropeExtraBold'
+            font_size: sp(16)
+            color: app.palette.text
+            size_hint_y: None
+            height: self.texture_size[1]
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+        Label:
+            text: root.meta
+            font_name: 'Manrope'
+            font_size: sp(12)
+            color: app.palette.muted
+            size_hint_y: None
+            height: self.texture_size[1]
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+        Label:
+            text: root.last
+            font_name: 'Manrope'
+            font_size: sp(11)
+            color: app.palette.accent
+            size_hint_y: None
+            height: self.texture_size[1] if root.last else 0
+            opacity: 1 if root.last else 0
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+
+    MDIcon:
+        icon: 'chevron-right'
+        font_size: sp(20)
+        theme_text_color: 'Custom'
+        text_color: app.palette.muted
+        size_hint_x: None
+        width: dp(20)
+        pos_hint: {'center_y': .5}
+
+<LocationsScreen>:
+    MDBoxLayout:
+        orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: app.palette.bg
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        SeaTopBar:
+            title: 'Локации'
+            right_icon: 'refresh'
+            right_action: root.refresh
+
+        MDScrollView:
+            MDBoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                padding: dp(16), dp(4), dp(16), dp(24)
+                spacing: dp(10)
+
+                MDBoxLayout:
+                    orientation: 'horizontal'
+                    size_hint_y: None
+                    height: dp(34)
+
+                    Label:
+                        id: summary
+                        text: 'Локации'
+                        font_name: 'ManropeExtraBold'
+                        font_size: sp(20)
+                        color: app.palette.text
+                        valign: 'middle'
+                        text_size: self.size
+
+                MDBoxLayout:
+                    id: locations_list
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(10)
+
+                Label:
+                    id: empty
+                    text: 'Пока нет мест с уловами.\nДобавьте улов — место появится здесь.'
+                    font_name: 'Manrope'
+                    font_size: sp(14)
+                    color: app.palette.muted
+                    halign: 'center'
+                    valign: 'middle'
+                    text_size: self.width, None
+                    size_hint_y: None
+                    height: dp(120)
+                    opacity: 1

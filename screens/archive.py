@@ -9,7 +9,7 @@ from kivymd.uix.pickers import MDDatePicker
 from ui.components import SeaCard
 from utils import preferences
 from utils import units as unit_utils
-from utils.db import get_note_by_date, recent_notes
+from utils.db import get_note_by_date, notes_by_location, recent_notes
 
 
 class CatchCard(SeaCard):
@@ -38,8 +38,15 @@ class CatchCard(SeaCard):
 
 
 class ArchiveScreen(Screen):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._location_filter = ""
+
     def on_pre_enter(self, *args):
-        self.show_recent()
+        if self._location_filter:
+            self._show_location(self._location_filter)
+        else:
+            self.show_recent()
 
     def open_calendar(self):
         date_dialog = MDDatePicker()
@@ -50,6 +57,7 @@ class ArchiveScreen(Screen):
         self.show_note(value)
 
     def show_recent(self):
+        self._location_filter = ""
         notes = recent_notes()
         self.ids.summary.text = (
             f"Все уловы · {len(notes)}" if notes else "Все уловы"
@@ -57,11 +65,31 @@ class ArchiveScreen(Screen):
         self._render(notes)
 
     def show_note(self, date_):
+        self._location_filter = ""
         notes = get_note_by_date(str(date_))
         if not notes:
             toast("Нет записи")
             return
         self.ids.summary.text = str(date_)
+        self._render(notes)
+
+    def show_location(self, location: str) -> bool:
+        """Показывает все уловы выбранного места."""
+        notes = notes_by_location(location)
+        if not notes:
+            return False
+        self._location_filter = str(location)
+        self.ids.summary.text = str(location)
+        self._render(notes)
+        return True
+
+    def _show_location(self, location: str):
+        notes = notes_by_location(location)
+        if not notes:
+            self._location_filter = ""
+            self.show_recent()
+            return
+        self.ids.summary.text = str(location)
         self._render(notes)
 
     def _render(self, notes):

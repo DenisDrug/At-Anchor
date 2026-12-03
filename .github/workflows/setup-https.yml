@@ -1,0 +1,131 @@
+name: Setup HTTPS
+
+# Одноразовая настройка: Nginx + Let's Encrypt для backend.
+# Запускается только вручную из GitHub Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: at-anchor-https-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      # Бесплатный DNS: 148-253-210-198.sslip.io указывает на 148.253.210.198.
+      # Позже можно заменить на свой домен через Actions variable PUBLIC_HOST.
+      PUBLIC_HOST: ${{ vars.PUBLIC_HOST || '148-253-210-198.sslip.io' }}
+
+    steps:
+      - name: Validate deployment settings
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          missing=()
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("$name")
+            fi
+          done
+
+          if ((${#missing[@]})); then
+            printf '::error::Missing secrets: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+          if ! [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]]; then
+            echo '::error::DEPLOY_PORT must be numeric.'
+            exit 1
+          fi
+
+      - name: Configure SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ssh_dir="$RUNNER_TEMP/at-anchor-ssh"
+          install -d -m 700 "$ssh_dir"
+
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/id_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          chmod 600 "$ssh_dir/id_deploy" "$ssh_dir/known_hosts"
+
+          {
+            printf 'DEPLOY_KEY_FILE=%s\n' "$ssh_dir/id_deploy"
+            printf 'DEPLOY_KNOWN_HOSTS_FILE=%s\n' "$ssh_dir/known_hosts"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure Nginx and Let's Encrypt
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ssh -i "$DEPLOY_KEY_FILE" -p "$DEPLOY_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "PUBLIC_HOST='$PUBLIC_HOST' sh -s" <<'REMOTE'
+          set -eu
+
+          HOST="$PUBLIC_HOST"
+
+          if ! sudo -n true 2>/dev/null; then
+            echo "ERROR: passwordless sudo is not available for $USER." >&2
+            echo "Настройте Nginx и Certbot вручную или дайте deploy-пользователю sudo." >&2
+            exit 1
+          fi
+
+          if ! curl -fsS http://127.0.0.1:8010/health >/dev/null; then
+            echo "ERROR: At Anchor API is not healthy on 127.0.0.1:8010." >&2
+            echo "Сначала задеплойте backend." >&2
+            exit 1
+          fi
+
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            nginx certbot python3-certbot-nginx
+
+          sudo tee /etc/nginx/sites-available/at-anchor >/dev/null <<EOF
+          server {
+              listen 80;
+              listen [::]:80;
+              server_name $HOST;
+
+              location / {
+                  proxy_pass http://127.0.0.1:8010;
+                  proxy_http_version 1.1;
+                  proxy_set_header Host \$host;
+                  proxy_set_header X-Real-IP \$remote_addr;
+                  proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto \$scheme;
+              }
+          }
+          EOF
+
+          sudo ln -sf /etc/nginx/sites-available/at-anchor \
+            /etc/nginx/sites-enabled/at-anchor
+          sudo nginx -t
+          sudo systemctl reload nginx
+
+          sudo certbot --nginx -d "$HOST" --non-interactive --agree-tos \
+            --register-unsafely-without-email --redirect
+
+          if command -v ufw >/dev/null 2>&1; then
+            sudo ufw allow 443/tcp || true
+          fi
+
+          curl -fsS "https://$HOST/health"
+          REMOTE

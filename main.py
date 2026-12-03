@@ -27,6 +27,7 @@ from utils.theme import palette
 # чтобы парсер .kv их «узнал»
 from screens.add_note import AddNoteScreen
 from screens.archive import ArchiveScreen
+from screens.locations import LocationsScreen
 from screens.weather import WeatherScreen
 from screens.fish_calendar import FishCalendarScreen
 from screens.settings import SettingsScreen
@@ -98,7 +99,7 @@ class RootLayout(MDNavigationLayout):
 
     def show_about(self) -> None:
         dialog = MDDialog(
-            title="At Anchor",
+            title="На Якоре",
             text=(
                 "Дневник рыбалки: заметки, уловы, погода и активность рыбы.\n\n"
                 "Данные хранятся локально и синхронизируются с сервером."
@@ -115,7 +116,7 @@ class RootLayout(MDNavigationLayout):
 
 class FishingDiaryApp(MDApp):
     def build(self):
-        self.title = "At Anchor"
+        self.title = "На Якоре"
         self.app_dir = APP_DIR
         self.palette = palette
         init_db()
@@ -129,6 +130,7 @@ class FishingDiaryApp(MDApp):
             "ui/main.kv",
             "ui/add_note.kv",
             "ui/archive.kv",
+            "ui/locations.kv",
             "ui/weather.kv",
             "ui/fish_calendar.kv",
             "ui/settings.kv",

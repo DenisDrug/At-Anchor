@@ -48,7 +48,7 @@ jobs:
     # Сборка APK долгая, поэтому запускается вручную.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

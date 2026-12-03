@@ -25,6 +25,7 @@ from utils.theme import palette  # noqa: E402
 
 add_note_screen = importlib.import_module("screens.add_note")
 archive_screen = importlib.import_module("screens.archive")
+locations_screen = importlib.import_module("screens.locations")
 settings_screen = importlib.import_module("screens.settings")
 units_screen = importlib.import_module("screens.units")
 notifications_screen = importlib.import_module("screens.notifications")
@@ -34,6 +35,7 @@ KV_FILES = (
     "ui/main.kv",
     "ui/add_note.kv",
     "ui/archive.kv",
+    "ui/locations.kv",
     "ui/weather.kv",
     "ui/fish_calendar.kv",
     "ui/settings.kv",
@@ -87,6 +89,7 @@ class ScreenTestCase(unittest.TestCase):
         for module in (
             add_note_screen,
             archive_screen,
+            locations_screen,
             settings_screen,
             units_screen,
             notifications_screen,
@@ -116,6 +119,7 @@ class ScreenTestCase(unittest.TestCase):
             {
                 "add",
                 "archive",
+                "locations",
                 "weather",
                 "fishcal",
                 "settings",
@@ -188,6 +192,53 @@ class ScreenTestCase(unittest.TestCase):
         self.assertIn("0.45 м", card.meta)
         self.assertIn("3.75 кг", card.meta)
         self.assertEqual(card.location, "Сенеж")
+
+    def test_locations_groups_catches_and_opens_archive(self):
+        db.add_note(
+            date="2026-11-30",
+            time="07:30",
+            location="Сенеж",
+            fish="Щука",
+            fish_count=2,
+        )
+        db.add_note(
+            date="2026-12-02",
+            time="08:00",
+            location="Сенеж",
+            fish="Окунь",
+            fish_count=3,
+        )
+        db.add_note(
+            date="2026-12-01",
+            time="09:00",
+            location="Сестра",
+            fish="Лещ",
+            fish_count=1,
+        )
+
+        locations = self.screens.get_screen("locations")
+        locations.on_pre_enter()
+
+        self.assertEqual(locations.ids.summary.text, "Места · 2")
+        cards = {card.name: card for card in locations.ids.locations_list.children}
+        self.assertEqual(set(cards), {"Сенеж", "Сестра"})
+        self.assertEqual(cards["Сенеж"].meta, "2 записи · 5 рыб")
+        self.assertIn("02.12.2026", cards["Сенеж"].last)
+        self.assertEqual(cards["Сестра"].meta, "1 запись · 1 рыба")
+
+        locations.open_location("Сенеж")
+        self.assertEqual(self.screens.current, "archive")
+        archive = self.screens.get_screen("archive")
+        self.assertEqual(archive.ids.summary.text, "Сенеж")
+        self.assertEqual(len(archive.ids.notes.children), 2)
+
+    def test_locations_shows_empty_state(self):
+        locations = self.screens.get_screen("locations")
+        locations.on_pre_enter()
+
+        self.assertEqual(locations.ids.summary.text, "Локации")
+        self.assertEqual(locations.ids.empty.opacity, 1)
+        self.assertEqual(len(locations.ids.locations_list.children), 0)
 
     def test_settings_has_no_technical_controls(self):
         settings = self.screens.get_screen("settings")
