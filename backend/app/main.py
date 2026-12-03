@@ -200,21 +200,21 @@ def _owm_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-@router.get("/weather", dependencies=[Depends(verify_token)])
+@router.get("/weather")
 def weather(
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
     lang: Annotated[str, Query(min_length=2, max_length=8)] = "ru",
     units: Annotated[str, Query(pattern="^(metric|imperial|standard)$")] = "metric",
 ) -> dict[str, Any]:
-    """Прокси OpenWeatherMap: ключ остаётся на сервере, не в APK."""
+    """Публичная погода для гостевого режима; ключ остаётся на сервере."""
     return _owm_json(
         OWM_WEATHER_URL,
         {"lat": lat, "lon": lon, "units": units, "lang": lang},
     )
 
 
-@router.get("/forecast", dependencies=[Depends(verify_token)])
+@router.get("/forecast")
 def forecast(
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
@@ -222,7 +222,7 @@ def forecast(
     units: Annotated[str, Query(pattern="^(metric|imperial|standard)$")] = "metric",
     cnt: Annotated[int, Query(ge=1, le=40)] = 40,
 ) -> dict[str, Any]:
-    """Почасовой прогноз на 5 дней через серверный прокси."""
+    """Публичный почасовой прогноз для гостевого режима."""
     return _owm_json(
         OWM_FORECAST_URL,
         {

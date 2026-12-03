@@ -26,7 +26,7 @@
                     height: self.minimum_height if root.guest else 0
                     padding: dp(12) if root.guest else 0
                     spacing: dp(8) if root.guest else 0
-                    disabled: not root.guest
+                    disabled: False
 
                     Label:
                         text: 'Гостевой режим'
@@ -51,6 +51,7 @@
                     SeaButton:
                         text: 'Войти или создать аккаунт'
                         height: dp(42)
+                        disabled: False
                         action: root.open_account
 
                 SeaCard:

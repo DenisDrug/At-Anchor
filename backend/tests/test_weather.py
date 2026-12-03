@@ -112,9 +112,19 @@ def test_weather_reports_upstream_failure(client: TestClient, monkeypatch) -> No
     assert response.status_code == 502
 
 
-def test_weather_requires_token_when_configured(client: TestClient, monkeypatch) -> None:
+def test_weather_is_available_without_client_token(
+    client: TestClient, monkeypatch
+) -> None:
     monkeypatch.setattr(settings, "api_token", "secret-token")
+    monkeypatch.setattr(settings, "owm_api_key", "server-key")
     client.headers.pop("Authorization", None)
+    monkeypatch.setattr(
+        main.httpx,
+        "get",
+        lambda *args, **kwargs: FakeResponse({"main": {}}),
+    )
 
-    response = client.get("/api/v1/weather", params={"lat": 53.9, "lon": 25.2})
-    assert response.status_code == 401
+    current = client.get("/api/v1/weather", params={"lat": 53.9, "lon": 25.2})
+    forecast = client.get("/api/v1/forecast", params={"lat": 53.9, "lon": 25.2})
+    assert current.status_code == 200
+    assert forecast.status_code == 200

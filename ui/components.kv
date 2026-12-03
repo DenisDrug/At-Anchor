@@ -1,5 +1,9 @@
 #:kivy 2.3.0
 
+<Label>:
+    halign: 'left'
+    valign: 'middle'
+
 <SeaCard>:
     orientation: 'vertical'
     padding: dp(14)
@@ -52,7 +56,8 @@
         font_size: sp(20)
         color: app.palette.text
         valign: 'middle'
-        text_size: self.size
+        text_size: self.width, None
+        halign: 'left'
         shorten: True
         size_hint_x: 1
     Widget:
@@ -93,6 +98,7 @@
         font_name: 'ManropeSemiBold'
         font_size: sp(15)
         color: app.palette.accent if root.active else app.palette.text
+        halign: 'left'
         valign: 'middle'
         text_size: self.size
         shorten: True
@@ -135,25 +141,46 @@
         pos_hint: {'center_x': .5, 'center_y': .5}
 
 <PasswordField>:
+    orientation: 'horizontal'
     size_hint_y: None
     height: dp(58)
-    SeaField:
+    spacing: dp(2)
+    canvas.before:
+        Color:
+            rgba: app.palette.danger if root.error else app.palette.border
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(14)]
+        Color:
+            rgba: app.palette.surface_alt
+        RoundedRectangle:
+            pos: self.x + dp(1), self.y + dp(1)
+            size: self.width - dp(2), self.height - dp(2)
+            radius: [dp(14)]
+    TextInput:
         id: field
-        hint_text: root.hint_text
         text: root.text
         password: not root.visible
-        error: root.error
-        size_hint: 1, 1
-        height: root.height
-        padding: dp(14), dp(10), dp(48), dp(10)
+        hint_text: root.hint_text
+        multiline: False
+        hint_text_color: app.palette.muted
+        foreground_color: app.palette.text
+        background_color: 0, 0, 0, 0
+        font_name: 'Manrope'
+        font_size: sp(15)
+        cursor_color: app.palette.accent
+        padding: dp(14), dp(14), dp(6), dp(14)
+        size_hint_x: 1
         on_text: root.text = self.text
     MDIconButton:
+        id: toggle
         icon: 'eye' if root.visible else 'eye-off'
         theme_text_color: 'Custom'
         text_color: app.palette.muted
-        pos_hint: {'right': .98, 'center_y': .5}
-        size_hint: None, None
-        size: dp(44), dp(44)
+        size_hint_x: None
+        width: dp(46)
+        pos_hint: {'center_y': .5}
         on_release: root.visible = not root.visible
 
 <SettingRow>:
@@ -246,6 +273,7 @@
         font_name: 'ManropeSemiBold'
         font_size: sp(15)
         color: app.palette.text
+        halign: 'left'
         valign: 'middle'
         text_size: self.size
         shorten: True

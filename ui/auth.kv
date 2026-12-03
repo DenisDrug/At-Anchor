@@ -53,10 +53,10 @@
     orientation: 'vertical'
     size_hint_y: None
     height: self.minimum_height
-    size_hint_x: None
-    width: min(Window.width - dp(32), dp(520))
-    pos_hint: {'center_x': .5}
-    padding: 0, dp(4), 0, dp(28)
+    # ScrollView stretches its child, so horizontal centering is done with
+    # padding: the form stays readable on phones and does not get too wide
+    # on tablets.
+    padding: max(dp(16), (Window.width - dp(560)) / 2), dp(4), max(dp(16), (Window.width - dp(560)) / 2), dp(28)
     spacing: dp(10)
 
 <AuthLabel@Label>:
@@ -153,12 +153,19 @@
                     action: root.submit
 
                 AuthDivider:
+                    opacity: 0
+                    height: 0
 
+                # Google-вход пока не подключён: кнопка скрыта, код оставлен.
                 SeaButton:
                     text: 'Продолжить с Google'
                     icon: 'google'
                     filled: False
                     action: root.google_login
+                    opacity: 0
+                    disabled: True
+                    height: 0
+                    padding: 0, 0
 
                 Widget:
                     size_hint_y: None
@@ -222,12 +229,19 @@
                     action: root.submit
 
                 AuthDivider:
+                    opacity: 0
+                    height: 0
 
+                # Google-регистрация пока не подключена: кнопка скрыта, код оставлен.
                 SeaButton:
                     text: 'Регистрация через Google'
                     icon: 'google'
                     filled: False
                     action: root.google_register
+                    opacity: 0
+                    disabled: True
+                    height: 0
+                    padding: 0, 0
 
                 Widget:
                     size_hint_y: None

@@ -14,7 +14,6 @@ from kivy.properties import (
     StringProperty,
 )
 from kivy.uix.behaviors import ButtonBehavior
-from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
 from kivymd.uix.boxlayout import MDBoxLayout
@@ -54,8 +53,13 @@ class LoginButton(ButtonBehavior, MDBoxLayout):
     action = ObjectProperty(None, allownone=True)
 
 
-class PasswordField(FloatLayout):
-    """Поле пароля с кнопкой «глаз»."""
+class PasswordField(MDBoxLayout):
+    """Поле пароля с кнопкой «глаз».
+
+    Write fields use a plain TextInput on purpose: MDTextField draws its
+    background and hint through KivyMD canvas instructions that lose their
+    position inside a scroll view on some devices.
+    """
 
     text = StringProperty("")
     hint_text = StringProperty("Пароль")
@@ -99,6 +103,14 @@ class SwitchRow(MDBoxLayout):
     title = StringProperty("")
     subtitle = StringProperty("")
     active = BooleanProperty(False)
+
+    def on_touch_down(self, touch):
+        # MDSwitch's built-in hit area is close to the thumb on some devices.
+        # Capture taps across the whole trailing control area instead.
+        if self.collide_point(*touch.pos) and touch.x >= self.right - dp(76):
+            self.active = not self.active
+            return True
+        return super().on_touch_down(touch)
 
 
 class MetricTile(MDBoxLayout):

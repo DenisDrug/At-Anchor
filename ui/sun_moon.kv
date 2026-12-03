@@ -138,7 +138,7 @@
                             night_color: app.palette.bg
                             sun_color: app.palette.accent
                             size_hint: None, None
-                            size: dp(200), dp(200)
+                            size: min(dp(200), self.parent.width - dp(32)), min(dp(200), self.parent.width - dp(32))
                             pos_hint: {'center_x': .5, 'center_y': .5}
 
                         AstroStat:
