@@ -44,6 +44,28 @@ jobs:
           # Cython (<= 3.0.12) into the hostpython environment.
           python -m pip install 'buildozer==1.6.0' 'cython==0.29.37'
 
+      - name: Ignore Android Build Tools preview packages in Buildozer
+        run: |
+          # Buildozer 1.6.0 normalizes Google's 38.0.0-rc1 package name to
+          # 38.0.0rc1, which sdkmanager does not recognize. Keep stable tools.
+          python - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android_target
+
+          source_path = Path(android_target.__file__)
+          source = source_path.read_text(encoding="utf-8")
+          old = "            build_tools_versions.append(parse(version))"
+          new = (
+              "            parsed_version = parse(version)\n"
+              "            if parsed_version.is_prerelease:\n"
+              "                continue\n"
+              "            build_tools_versions.append(parsed_version)"
+          )
+          if source.count(old) != 1:
+              raise SystemExit("Unexpected Buildozer SDK version parser; refusing patch")
+          source_path.write_text(source.replace(old, new), encoding="utf-8")
+          PY
+
       - name: Verify Java runtime
         run: java -version
 
