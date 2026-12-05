@@ -17,7 +17,7 @@ source.dir = .
 source.include_exts = py, kv, json, jpg, png, mp4, ttf, otf
 
 # Не упаковывать в APK секреты, runtime-БД и служебные каталоги.
-source.exclude_dirs = .git, .github, .idea, __pycache__, .venv, venv, tests, docs, backend, harness, .pytest_cache, .ruff_cache
+source.exclude_dirs = .git, .github, .idea, __pycache__, .venv, venv, tests, docs, backend, harness, p4a-recipes, .pytest_cache, .ruff_cache
 source.exclude_patterns = *.pyc, *.pyo, .DS_Store, .env, *.key, *.pem, *.jks, *.db, *.log, owm_key.txt, backend.json, client.json
 
 # (необязательно) иконки / заставка
@@ -25,8 +25,9 @@ source.exclude_patterns = *.pyc, *.pyo, .DS_Store, .env, *.key, *.pem, *.jks, *.
 # presplash.filename = assets/presplash.png
 
 # -------------------------------------------------------------------------
-# Зависимости Python
-requirements = python3, kivy==2.3.0, kivymd==1.2.0, requests>=2.31, plyer>=2.1
+# Зависимости Python. Kivy 2.3.1 собирается с CPython 3.13; Python 3.14
+# для этой связки ещё не поддерживается. Версии фиксируем явно.
+requirements = python3==3.13.18, hostpython3==3.13.18, kivy==2.3.1, kivymd==1.2.0, pillow, requests>=2.31, plyer>=2.1
 
 # -------------------------------------------------------------------------
 # Графика и ориентация
@@ -42,15 +43,20 @@ android.permissions = CAMERA, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, ACC
 android.minapi = 24
 # target SDK (Android 16)
 android.api = 36
-# NDK не задаём: buildozer берёт рекомендованную p4a версию
-# android.ndk = 28c
+# NDK, рекомендованный p4a.
+android.ndk = 28c
 # 64-/32-битные ARM
 android.archs = arm64-v8a, armeabi-v7a
 # авто-принятие лицензий SDK в CI
 android.accept_sdk_license = True
 
-# (опционально) ветка p4a с Python 3.11
-# p4a.branch = develop
+# Зафиксированный p4a: Python 3.13, Kivy 2.3.1 и исправления dependency
+# resolution. Коммит закреплён по SHA, чтобы сборка была воспроизводимой.
+p4a.branch = develop
+p4a.commit = 699e62353398b08aaa18eb6695b6cc49c4628f69
+
+# Локальный рецепт KivyMD: патч .kv и установка без зависимостей из PyPI.
+p4a.local_recipes = p4a-recipes
 
 # Если нужно release-подпись, распакуйте и пропишите:
 # android.release_keystore = keystore.jks

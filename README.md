@@ -238,6 +238,15 @@ Buildozer для Android собирается на Linux (или в CI/WSL), н�
 buildozer -v android debug
 ```
 
+Сборка использует зафиксированный commit p4a и локальный рецепт
+`p4a-recipes/kivymd`: он ставит KivyMD без зависимостей из PyPI и сохраняет
+`.kv`-файлы. Перед установкой проверьте архитектуру native-библиотек и
+наличие KivyMD-ресурсов:
+
+```bash
+python .github/scripts/check_apk.py bin/*.apk
+```
+
 Текущие параметры: `com.atanchor.app`, версия `1.0.0` (`versionCode = 1`),
 `minSdk 24`, `targetSdk 36`. Для установки вручную и раздачи файлом достаточно
 debug APK: он подписывается автоматическим debug-ключом, release keystore не
@@ -246,7 +255,7 @@ debug APK: он подписывается автоматическим debug-к
 debug-ключ в CI создаётся заново на каждом runner: обновление поверх старой
 debug-сборки может потребовать удаления приложения и потери локальных данных.
 
-`backend/`, `tests/`, `.github/`, `.env`, ключи и runtime-БД исключены из APK.
+`backend/`, `tests/`, `.github/`, `p4a-recipes/`, `.env`, ключи и runtime-БД исключены из APK.
 Перед сборкой задайте адрес API в `DEFAULT_BACKEND_URL`
 (`utils/preferences.py`). Workflow `Android APK` собирает debug APK и
 публикует артефакт `at-anchor-debug-apk` на 14 дней.

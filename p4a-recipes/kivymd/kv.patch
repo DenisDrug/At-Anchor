@@ -1,0 +1,5 @@
+--- a/setup.py
++++ b/setup.py
+@@ -76 +76 @@
+-                    out_files.append(filepath.split(f"kivymd{os.sep}")[1])
++                    out_files.append(filepath.split(f"kivymd{os.sep}")[-1])

@@ -1,4 +1,4 @@
-kivy==2.3.0
+kivy==2.3.1
 kivymd==1.2.0
 requests>=2.31,<3
 plyer>=2.1,<3
