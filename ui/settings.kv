@@ -13,46 +13,53 @@
         SeaTopBar:
             title: 'Настройки'
 
+        MDBoxLayout:
+            orientation: 'vertical'
+            size_hint_y: None
+            height: self.minimum_height if root.guest else 0
+            padding: [dp(16), dp(4), dp(16), 0] if root.guest else [0, 0, 0, 0]
+            disabled: not root.guest
+
+            SeaCard:
+                opacity: 1 if root.guest else 0
+                padding: dp(12) if root.guest else 0
+                spacing: dp(8) if root.guest else 0
+                disabled: not root.guest
+
+                Label:
+                    text: 'Гостевой режим'
+                    font_name: 'ManropeExtraBold'
+                    font_size: sp(16)
+                    color: app.palette.text
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+
+                Label:
+                    text: 'Данные не сохраняются, другое место для погоды выбрать нельзя.'
+                    font_name: 'Manrope'
+                    font_size: sp(12)
+                    color: app.palette.muted
+                    size_hint_y: None
+                    height: self.texture_size[1]
+                    text_size: self.width, None
+                    halign: 'left'
+
+                GuestAccountButton:
+                    text: 'Войти или создать аккаунт'
+                    height: dp(42)
+                    min_state_time: 0
+                    disabled: not root.guest
+                    action: root.open_auth
+
         MDScrollView:
             MDBoxLayout:
                 orientation: 'vertical'
                 size_hint_y: None
                 height: self.minimum_height
-                padding: dp(16), dp(4), dp(16), dp(24)
+                padding: dp(16), 0, dp(16), dp(24)
                 spacing: dp(10)
-
-                SeaCard:
-                    opacity: 1 if root.guest else 0
-                    height: self.minimum_height if root.guest else 0
-                    padding: dp(12) if root.guest else 0
-                    spacing: dp(8) if root.guest else 0
-                    disabled: False
-
-                    Label:
-                        text: 'Гостевой режим'
-                        font_name: 'ManropeExtraBold'
-                        font_size: sp(16)
-                        color: app.palette.text
-                        size_hint_y: None
-                        height: self.texture_size[1]
-                        text_size: self.width, None
-                        halign: 'left'
-
-                    Label:
-                        text: 'Данные не сохраняются, другое место для погоды выбрать нельзя.'
-                        font_name: 'Manrope'
-                        font_size: sp(12)
-                        color: app.palette.muted
-                        size_hint_y: None
-                        height: self.texture_size[1]
-                        text_size: self.width, None
-                        halign: 'left'
-
-                    GuestAccountButton:
-                        text: 'Войти или создать аккаунт'
-                        height: dp(42)
-                        disabled: False
-                        action: root.open_account
 
                 SeaCard:
                     opacity: 1 if not root.guest else 0

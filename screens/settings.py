@@ -10,6 +10,7 @@ from pathlib import Path
 
 from kivy.app import App
 from kivy.core.window import Window
+from kivy.logger import Logger
 from kivy.properties import BooleanProperty, StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
@@ -78,13 +79,15 @@ class SettingsScreen(Screen):
     def go_notifications(self):
         self.manager.current = "notifications"
 
-    def open_account(self):
-        if self.guest:
-            manager = self.manager
-            if manager is not None and manager.has_screen("login"):
-                manager.current = "login"
-            return
-        toast("Вы уже вошли в аккаунт")
+    def open_auth(self):
+        """Delegate the Settings banner to the root auth navigation method."""
+        manager = self.manager
+        root = manager.parent if manager is not None else None
+        open_auth = getattr(root, "open_auth", None)
+        if callable(open_auth):
+            open_auth(source="settings")
+        else:
+            Logger.error("AuthNavigation: SettingsScreen has no root open_auth() handler")
 
     def logout(self):
         accounts.logout()

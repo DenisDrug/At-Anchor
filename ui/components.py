@@ -131,22 +131,7 @@ class SeaButton(ButtonBehavior, MDBoxLayout):
 
 
 class GuestAccountButton(SeaButton):
-    """Кнопка входа, которая захватывает касание внутри всей своей области."""
-
-    def on_touch_down(self, touch):
-        # Не отдаём касание ScrollView и не ждём отпускания: на узких
-        # карточках он мог перехватывать короткое нажатие.
-        if self.disabled or touch.is_mouse_scrolling:
-            return False
-        if not self.collide_point(*touch.pos) or self in touch.ud:
-            return False
-
-        touch.grab(self)
-        touch.ud[self] = True
-        self.last_touch = touch
-        self._do_press()
-        self.dispatch("on_press")
-        return True
+    """Auth button using Kivy's complete press/release touch handling."""
 
 
 class Sparkline(Widget):

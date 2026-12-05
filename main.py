@@ -5,7 +5,9 @@ from kivy.clock import Clock
 from kivy.core.text import LabelBase
 from kivy.core.window import Window
 from kivy.lang import Builder
+from kivy.logger import Logger
 from kivy.properties import BooleanProperty, StringProperty
+from kivy.uix.screenmanager import NoTransition
 from kivymd.app import MDApp
 from kivymd.toast import toast
 from kivymd.uix.boxlayout import MDBoxLayout  # noqa: F401 (регистрация)
@@ -74,10 +76,12 @@ class RootLayout(MDNavigationLayout):
         self.account_email = str(user["email"]) if user else ""
 
     def toggle_nav_drawer(self) -> None:
-        self.ids.nav_drawer.set_state("toggle")
+        # KivyMD swallows child taps while the drawer is opening. Open it
+        # synchronously so its buttons work on the first tap.
+        self.ids.nav_drawer.set_state("toggle", animation=False)
 
-    def close_nav_drawer(self) -> None:
-        self.ids.nav_drawer.set_state("close")
+    def close_nav_drawer(self, animated: bool = True) -> None:
+        self.ids.nav_drawer.set_state("close", animation=animated)
 
     def go(self, screen: str) -> None:
         manager = self.ids.scr_mngr
@@ -85,8 +89,35 @@ class RootLayout(MDNavigationLayout):
             manager.current = screen
         self.close_nav_drawer()
 
-    def open_account(self) -> None:
-        self.go("login" if self.guest else "settings")
+    def open_auth(self, source: str = "menu") -> None:
+        """Route every guest/account entry point through one safe transition."""
+        target = "login" if self.guest else "settings"
+        current = self.ids.scr_mngr.current
+        Logger.info(
+            f"AuthNavigation: source={source}, current={current}, target={target}"
+        )
+        self._finish_auth_navigation(target)
+
+    def _finish_auth_navigation(self, target: str) -> None:
+        try:
+            manager = self.ids.scr_mngr
+            if not manager.has_screen(target):
+                Logger.error(f"AuthNavigation: screen '{target}' is not registered")
+                self.close_nav_drawer(animated=False)
+                return
+            previous_transition = manager.transition
+            try:
+                manager.transition = NoTransition()
+                manager.current = target
+            finally:
+                manager.transition = previous_transition
+            self.close_nav_drawer(animated=False)
+            Logger.info(
+                f"AuthNavigation: opened={manager.current}, "
+                f"drawer={self.ids.nav_drawer.status}"
+            )
+        except Exception:
+            Logger.exception("AuthNavigation: failed to open the auth screen")
 
     def guest_blocked(self) -> None:
         toast("Войдите или создайте аккаунт, чтобы продолжить")

@@ -98,7 +98,7 @@
 
                 LoginButton:
                     icon: 'login-variant' if root.guest else 'account-circle'
-                    action: root.open_account
+                    action: root.open_auth
                     pos_hint: {'center_y': .5}
 
             SeaCard:
@@ -130,10 +130,12 @@
 
                 GuestAccountButton:
                     text: 'Войти или создать аккаунт'
-                    height: dp(40)
+                    size_hint_x: 1
+                    height: dp(48)
                     padding: dp(8), 0
+                    min_state_time: 0
                     disabled: False
-                    action: root.open_account
+                    action: root.open_auth
 
             SeaCard:
                 opacity: 1 if not root.guest else 0

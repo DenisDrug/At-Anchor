@@ -125,7 +125,8 @@
 <LoginButton>:
     size_hint: None, None
     size: dp(44), dp(44)
-    on_release: root.action()
+    min_state_time: 0
+    on_release: root.action() if root.action else None
     canvas.before:
         Color:
             rgba: app.palette.accent
