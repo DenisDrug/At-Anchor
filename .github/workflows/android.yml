@@ -40,7 +40,9 @@ jobs:
             git zip unzip zlib1g-dev libncurses-dev \
             libffi-dev libssl-dev libltdl-dev python3-dev \
             libbz2-dev libreadline-dev libsqlite3-dev libgdbm-dev liblzma-dev
-          python -m pip install 'buildozer==1.6.0' 'cython==3.0.12'
+          # buildozer 1.6.0 requires Cython < 3. p4a installs its own
+          # Cython (<= 3.0.12) into the hostpython environment.
+          python -m pip install 'buildozer==1.6.0' 'cython==0.29.37'
 
       - name: Verify Java runtime
         run: java -version
