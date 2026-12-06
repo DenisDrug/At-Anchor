@@ -45,17 +45,21 @@ def _fish_data() -> list[dict]:
     return [item for item in data if isinstance(item, dict)]
 
 
+HIGH_SHARE = 0.5
+MEDIUM_SHARE = 0.25
+
+
 def activity_for(day: date) -> tuple[str, str]:
-    """Возвращает (код, подпись) активности по календарю рыбы."""
+    """Возвращает (код, подпись) активности по доле видов в сезоне."""
     month = _MONTHS[day.month - 1]
-    active = [
-        fish
-        for fish in _fish_data()
-        if month in (fish.get("months") or [])
-    ]
-    if len(active) >= 2:
+    fish = _fish_data()
+    if not fish:
+        return "low", _LEVELS["low"]
+    active = [item for item in fish if month in (item.get("months") or [])]
+    share = len(active) / len(fish)
+    if share >= HIGH_SHARE:
         return "high", _LEVELS["high"]
-    if active:
+    if share >= MEDIUM_SHARE:
         return "medium", _LEVELS["medium"]
     return "low", _LEVELS["low"]
 

@@ -21,6 +21,7 @@ class NoteIn(BaseModel):
     photo: str = ""
     video: str = ""
     weather: dict[str, Any] | None = None
+    deleted: bool = False
 
     @field_validator("date")
     @classmethod

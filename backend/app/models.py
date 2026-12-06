@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -33,6 +33,8 @@ class Note(Base):
     photo: Mapped[str] = mapped_column(Text, default="")
     video: Mapped[str] = mapped_column(Text, default="")
     weather: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Удалённый улов остаётся «надгробием», чтобы синхронизация не вернула его.
+    deleted: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow

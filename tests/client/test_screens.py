@@ -419,7 +419,47 @@ class ScreenTestCase(unittest.TestCase):
         weather._on_place(None, "Нет доступа к геолокации")
 
         self.assertEqual(weather.ids.city.text, "Место не определено")
-        self.assertEqual(weather.ids.desc.text, "Нет доступа к геолокации")
+        self.assertTrue(weather.ids.desc.text.startswith("Нет доступа к геолокации"))
+
+    def test_weather_shows_found_places_and_loads_chosen_one(self):
+        weather = self.screens.get_screen("weather")
+        option = {"name": "Лида", "lat": 53.89, "lon": 25.3, "region": "Гродненская область, BY"}
+
+        weather._show_places([option], "")
+        self.assertEqual(len(weather.ids.results.children), 1)
+        self.assertEqual(weather.ids.results_hint.text, "Выберите место:")
+
+        with mock.patch.object(weather, "_load") as load:
+            weather.choose_place(option)
+
+        self.assertEqual(preferences.last_place(), (53.89, 25.3))
+        self.assertEqual(preferences.last_place_source(), "search")
+        self.assertEqual(preferences.last_place_name(), "Лида")
+        self.assertEqual(weather._chosen_name, "Лида")
+        load.assert_called_once_with(53.89, 25.3)
+
+    def test_archive_add_button_opens_add_screen(self):
+        archive = self.screens.get_screen("archive")
+        self.screens.current = "archive"
+
+        archive.add_catch()
+
+        self.assertEqual(self.screens.current, "add")
+
+    def test_archive_deletes_catch_and_refreshes_list(self):
+        client_id = db.add_note(date="2026-12-06", time="11:00", location="Сенеж", fish="Окунь")
+        archive = self.screens.get_screen("archive")
+        archive.show_recent()
+        self.assertEqual(len(archive.ids.notes.children), 1)
+        dialog = mock.Mock()
+
+        with mock.patch.object(archive_screen, "auto_sync_after_save") as auto_sync:
+            archive._delete(client_id, dialog)
+
+        dialog.dismiss.assert_called_once()
+        auto_sync.assert_called_once_with()
+        self.assertEqual(db.note_count(), 0)
+        self.assertEqual(len(archive.ids.notes.children), 0)
 
     def test_settings_saves_and_clears_avatar(self):
         source = Path(self.tmp.name) / "avatar.png"

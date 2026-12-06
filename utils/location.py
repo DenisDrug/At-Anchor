@@ -1,8 +1,8 @@
 """Текущее место пользователя для погоды и «Солнце и луна».
 
-На телефоне место берётся из GPS после запроса разрешения Android. Ожидание
-разрешения и GPS-фикса ограничено по времени: если ни одно из них не
-завершилось, используется последнее сохранённое место. На десктопе GPS
+Приоритет: место, выбранное поиском; иначе GPS телефона (после запроса
+разрешения Android). Если GPS не ответил, берётся последняя известная точка
+системы не старше часа, затем последнее сохранённое место. На десктопе GPS
 недоступен: берём сохранённое место или резервные координаты.
 Шаги пишутся в лог Kivy с префиксом «Location:».
 """
@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Callable
 
 from kivy.clock import Clock
@@ -21,7 +22,8 @@ from utils.gps import get_gps
 from utils.weather_api import current_weather
 
 PERMISSION_TIMEOUT = 60.0
-GPS_TIMEOUT = 20.0
+GPS_TIMEOUT = 45.0
+LAST_KNOWN_MAX_AGE = 3600.0
 POLL_INTERVAL = 0.5
 DESKTOP_FALLBACK = (53.9145278, 25.2305)
 _LOCATION_PERMISSIONS = ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION")
@@ -36,7 +38,18 @@ _gps = None
 
 
 def locate(on_done: PlaceCallback) -> None:
-    """Определяет место и вызывает on_done((lat, lon) | None, пояснение).
+    """Место для экранов: выбранное поиском или GPS."""
+    if preferences.last_place_source() == "search":
+        _shutdown()
+        place = preferences.last_place()
+        if place is not None:
+            on_done(place, "")
+            return
+    locate_gps(on_done)
+
+
+def locate_gps(on_done: PlaceCallback) -> None:
+    """Определяет место по GPS и вызывает on_done((lat, lon) | None, пояснение).
 
     Пояснение пустое, если место получено с GPS только что.
     """
@@ -197,7 +210,7 @@ def _start(session: int, gps, on_done: PlaceCallback) -> None:
         Logger.exception("Location: GPS start failed")
         _fail(f"GPS недоступен: {exc}", on_done)
         return
-    _arm_timer(session, GPS_TIMEOUT, lambda: _timed_out(session, on_done))
+    _arm_timer(session, GPS_TIMEOUT, lambda: _gps_timed_out(session, on_done))
 
 
 def _on_fix(session: int, on_done: PlaceCallback, location: dict) -> None:
@@ -209,7 +222,7 @@ def _on_fix(session: int, on_done: PlaceCallback, location: dict) -> None:
     _shutdown()
     place = (float(lat), float(lon))
     Logger.info(f"Location: fix {place}")
-    preferences.save_last_place(*place)
+    preferences.save_last_place(*place, source="gps")
     on_done(place, "")
 
 
@@ -218,7 +231,46 @@ def _on_status(session: int, on_done: PlaceCallback, stype: str) -> None:
         _fail("Геолокация выключена в настройках телефона", on_done)
 
 
-def _timed_out(session: int, on_done: PlaceCallback, reason: str = "GPS не определил место") -> None:
+def _gps_timed_out(session: int, on_done: PlaceCallback) -> None:
+    if session != _session:
+        return
+    fix = _last_known_fix()
+    if fix is not None:
+        _shutdown()
+        Logger.info(f"Location: using last known fix {fix}")
+        preferences.save_last_place(*fix, source="gps")
+        on_done(fix, "GPS не ответил: показана последняя известная точка")
+        return
+    _fail("GPS не нашёл место", on_done)
+
+
+def _last_known_fix() -> tuple[float, float] | None:
+    """Самая свежая точка из системы, если она не старше LAST_KNOWN_MAX_AGE."""
+    if platform != "android":
+        return None
+    try:
+        from jnius import autoclass
+        from plyer.platforms.android import activity
+
+        context = autoclass("android.content.Context")
+        manager = activity.getSystemService(context.LOCATION_SERVICE)
+        newest = None
+        for provider in manager.getProviders(True).toArray():
+            fix = manager.getLastKnownLocation(provider)
+            if fix is not None and (newest is None or fix.getTime() > newest.getTime()):
+                newest = fix
+        if newest is None:
+            return None
+        age = time.time() - newest.getTime() / 1000.0
+        if age > LAST_KNOWN_MAX_AGE:
+            return None
+        return float(newest.getLatitude()), float(newest.getLongitude())
+    except Exception:
+        Logger.exception("Location: last known fix failed")
+        return None
+
+
+def _timed_out(session: int, on_done: PlaceCallback, reason: str = "GPS не нашёл место") -> None:
     if session != _session:
         return
     _fail(reason, on_done)

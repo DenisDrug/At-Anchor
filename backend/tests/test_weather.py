@@ -128,3 +128,35 @@ def test_weather_is_available_without_client_token(
     forecast = client.get("/api/v1/forecast", params={"lat": 53.9, "lon": 25.2})
     assert current.status_code == 200
     assert forecast.status_code == 200
+
+
+def test_geocode_proxies_openweathermap(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "owm_api_key", "server-key")
+    calls: dict = {}
+
+    def fake_get(url: str, params: dict, timeout: float) -> FakeResponse:
+        calls.update(url=url, params=params)
+        return FakeResponse(
+            [
+                {
+                    "name": "Лида",
+                    "lat": 53.89,
+                    "lon": 25.3,
+                    "country": "BY",
+                    "state": "Гродненская область",
+                }
+            ]
+        )
+
+    monkeypatch.setattr(main.httpx, "get", fake_get)
+
+    response = client.get("/api/v1/geocode", params={"q": "Лида"})
+    assert response.status_code == 200
+    assert response.json()[0]["name"] == "Лида"
+    assert calls["url"] == main.OWM_GEO_URL
+    assert calls["params"]["q"] == "Лида"
+    assert calls["params"]["appid"] == "server-key"
+
+
+def test_geocode_rejects_short_query(client: TestClient) -> None:
+    assert client.get("/api/v1/geocode", params={"q": "а"}).status_code == 422

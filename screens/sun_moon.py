@@ -184,7 +184,9 @@ class SunMoonScreen(Screen):
     def refresh_location(self, notify: bool = True):
         if notify:
             toast("Определяем местоположение…")
-        location.locate(partial(self._on_place, notify=notify))
+            location.locate_gps(partial(self._on_place, notify=notify))
+        else:
+            location.locate(partial(self._on_place, notify=notify))
 
     def _on_place(self, place, note="", notify=True):
         if place is None:

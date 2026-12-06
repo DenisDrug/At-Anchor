@@ -1,5 +1,6 @@
 """HTTP-клиент backend'а At Anchor."""
 
+from typing import Any
 from urllib.parse import urlencode
 
 import requests
@@ -18,7 +19,7 @@ def _headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 
-def _request(method: str, path: str, payload: dict | None = None) -> dict:
+def _request(method: str, path: str, payload: dict | None = None) -> Any:
     base = backend_url()
     if not base:
         raise ApiError("Адрес сервера не задан")
@@ -52,7 +53,7 @@ def _request(method: str, path: str, payload: dict | None = None) -> dict:
         data = response.json()
     except ValueError as exc:
         raise ApiError("Сервер вернул некорректный ответ") from exc
-    if not isinstance(data, dict):
+    if not isinstance(data, dict | list):
         raise ApiError("Сервер вернул некорректный ответ")
     return data
 
@@ -101,3 +102,9 @@ def forecast(
         {"lat": lat, "lon": lon, "lang": lang, "units": units, "cnt": cnt}
     )
     return _request("GET", f"/api/v1/forecast?{query}")
+
+
+def geocode(query: str, limit: int = 5) -> list:
+    """Поиск населённых пунктов через backend; ключ OWM остаётся на сервере."""
+    params = urlencode({"q": query, "limit": limit})
+    return _request("GET", f"/api/v1/geocode?{params}")

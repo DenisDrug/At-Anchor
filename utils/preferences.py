@@ -173,9 +173,22 @@ def last_place() -> tuple[float, float] | None:
     return None
 
 
-def save_last_place(lat: float, lon: float) -> None:
+def last_place_source() -> str:
+    """«search», если место выбрано поиском; «gps», если определено по GPS."""
+    place = _client_settings().get("place")
+    if not isinstance(place, dict):
+        return ""
+    return str(place.get("source", "") or "")
+
+
+def save_last_place(lat: float, lon: float, name: str = "", source: str = "gps") -> None:
     settings = _client_settings()
-    settings["place"] = {"lat": float(lat), "lon": float(lon)}
+    settings["place"] = {
+        "lat": float(lat),
+        "lon": float(lon),
+        "name": str(name).strip(),
+        "source": source,
+    }
     _save_client_settings(settings)
 
 

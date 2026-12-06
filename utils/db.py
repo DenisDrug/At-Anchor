@@ -65,6 +65,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE notes ADD COLUMN length_cm REAL DEFAULT 0")
     if "weight_kg" not in columns:
         conn.execute("ALTER TABLE notes ADD COLUMN weight_kg REAL DEFAULT 0")
+    if "deleted" not in columns:
+        conn.execute("ALTER TABLE notes ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
 
     # Старым заметкам выдаём client_id, чтобы синхронизация была идемпотентной.
     rows = conn.execute(
@@ -148,12 +150,22 @@ def add_note(
 def get_note_by_date(date_: str) -> list[sqlite3.Row]:
     with closing(_connect()) as conn:
         return conn.execute(
-            "SELECT * FROM notes WHERE date = ? ORDER BY time, id", (date_,)
+            "SELECT * FROM notes WHERE date = ? AND deleted = 0 ORDER BY time, id",
+            (date_,),
         ).fetchall()
 
 
+def delete_note(client_id: str) -> None:
+    """Помечает улов удалённым; сервер узнает об этом при синхронизации."""
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            "UPDATE notes SET deleted = 1, synced = 0 WHERE client_id = ?",
+            (client_id,),
+        )
+
+
 def pending_notes() -> list[dict]:
-    """Заметки, которые ещё не принял сервер."""
+    """Заметки и удаления, которые ещё не принял сервер."""
     with closing(_connect()) as conn:
         rows = conn.execute(
             "SELECT * FROM notes WHERE synced = 0 ORDER BY date, time, id"
@@ -166,6 +178,11 @@ def mark_synced(client_ids: list[str]) -> None:
         return
     placeholders = ",".join("?" * len(client_ids))
     with closing(_connect()) as conn, conn:
+        # Принятые сервером удаления больше не нужны на телефоне.
+        conn.execute(
+            f"DELETE FROM notes WHERE deleted = 1 AND client_id IN ({placeholders})",
+            tuple(client_ids),
+        )
         conn.execute(
             f"UPDATE notes SET synced = 1 WHERE client_id IN ({placeholders})",
             tuple(client_ids),
@@ -178,6 +195,10 @@ def apply_server_notes(notes: list[dict]) -> None:
         for note in notes:
             client_id = str(note.get("client_id") or "").strip()
             if not client_id:
+                continue
+
+            if note.get("deleted"):
+                conn.execute("DELETE FROM notes WHERE client_id = ?", (client_id,))
                 continue
 
             weather = note.get("weather")
@@ -211,7 +232,7 @@ def apply_server_notes(notes: list[dict]) -> None:
                     date = ?, time = ?, location = ?, tackle = ?, bait = ?,
                     groundbait = ?, description = ?, fish = ?, fish_count = ?,
                     length_cm = ?, weight_kg = ?, photo = ?, video = ?,
-                    weather_json = ?, created_at = ?, synced = 1
+                    weather_json = ?, created_at = ?, synced = 1, deleted = 0
                 WHERE client_id = ?
                 """,
                 values,
@@ -232,14 +253,17 @@ def apply_server_notes(notes: list[dict]) -> None:
 
 def note_count() -> int:
     with closing(_connect()) as conn:
-        row = conn.execute("SELECT COUNT(*) AS total FROM notes").fetchone()
+        row = conn.execute("SELECT COUNT(*) AS total FROM notes WHERE deleted = 0").fetchone()
     return int(row["total"])
 
 
 def recent_notes(limit: int = 50) -> list[sqlite3.Row]:
     with closing(_connect()) as conn:
         return conn.execute(
-            "SELECT * FROM notes ORDER BY date DESC, time DESC, id DESC LIMIT ?",
+            """
+            SELECT * FROM notes WHERE deleted = 0
+            ORDER BY date DESC, time DESC, id DESC LIMIT ?
+            """,
             (int(limit),),
         ).fetchall()
 
@@ -253,7 +277,7 @@ def notes_by_location(location: str) -> list[sqlite3.Row]:
         return conn.execute(
             """
             SELECT * FROM notes
-            WHERE TRIM(COALESCE(location, '')) = ? COLLATE NOCASE
+            WHERE deleted = 0 AND TRIM(COALESCE(location, '')) = ? COLLATE NOCASE
             ORDER BY date DESC, time DESC, id DESC
             """,
             (name,),
@@ -271,7 +295,7 @@ def locations() -> list[dict]:
                 COALESCE(SUM(fish_count), 0) AS fish_count,
                 MAX(date) AS last_date
             FROM notes
-            WHERE TRIM(COALESCE(location, '')) <> ''
+            WHERE deleted = 0 AND TRIM(COALESCE(location, '')) <> ''
             GROUP BY TRIM(location) COLLATE NOCASE
             ORDER BY last_date DESC, location COLLATE NOCASE
             """

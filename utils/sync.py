@@ -38,6 +38,7 @@ def _to_payload(note: dict) -> dict:
         "photo": note["photo"] or "",
         "video": note["video"] or "",
         "weather": _weather_from_row(note["weather_json"]),
+        "deleted": bool(note["deleted"]),
     }
 
 

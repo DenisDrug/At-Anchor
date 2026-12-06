@@ -24,6 +24,7 @@ class FishCard(SeaCard):
     months = StringProperty("")
     bait = StringProperty("")
     spots = StringProperty("")
+    description = StringProperty("")
 
 
 class FishCalendarScreen(Screen):
@@ -53,5 +54,6 @@ class FishCalendarScreen(Screen):
                     months=", ".join(fish.get("months") or []),
                     bait=", ".join(fish.get("bait") or []),
                     spots=", ".join(fish.get("spots") or []),
+                    description=fish.get("description") or "",
                 )
             )

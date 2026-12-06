@@ -31,6 +31,18 @@
             shorten: True
 
     Label:
+        text: root.description
+        font_name: 'Manrope'
+        font_size: sp(13)
+        color: app.palette.text
+        size_hint_y: None
+        height: self.texture_size[1] if root.description else 0
+        opacity: 1 if root.description else 0
+        text_size: self.width, None
+        halign: 'left'
+        valign: 'middle'
+
+    Label:
         text: 'Месяцы: ' + root.months
         font_name: 'Manrope'
         font_size: sp(12)

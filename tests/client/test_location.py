@@ -53,6 +53,7 @@ class LocationTestCase(unittest.TestCase):
                 location, "_deliver", side_effect=lambda func, *args: func(*args)
             ),
             mock.patch.object(location, "platform", "android"),
+            mock.patch.object(location, "_last_known_fix", return_value=None),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -201,12 +202,44 @@ class LocationTestCase(unittest.TestCase):
         self.assertEqual(place, (53.5, 27.5))
         self.assertIn("последнее известное место", note)
 
-    def test_timeout_without_saved_place_reports_none(self):
+    def test_gps_timeout_without_saved_place_reports_none(self):
         self.locate_with(FakeGps())
 
-        location._timed_out(location._session, self.on_done)
+        location._gps_timed_out(location._session, self.on_done)
 
-        self.assertEqual(self.results[-1], (None, "GPS не определил место"))
+        self.assertEqual(self.results[-1], (None, "GPS не нашёл место"))
+
+    def test_gps_timeout_uses_fresh_last_known_fix(self):
+        self.locate_with(FakeGps())
+
+        with mock.patch.object(location, "_last_known_fix", return_value=(53.1, 27.1)):
+            location._gps_timed_out(location._session, self.on_done)
+
+        self.assertEqual(self.results[-1][0], (53.1, 27.1))
+        self.assertIn("последняя известная точка", self.results[-1][1])
+        self.assertEqual(preferences.last_place_source(), "gps")
+
+    def test_chosen_place_skips_gps(self):
+        preferences.save_last_place(53.5, 27.5, "Минск", source="search")
+        gps = FakeGps()
+        self.locate_with(gps)
+
+        with mock.patch.object(location, "_missing_permissions", return_value=[]):
+            location.locate(self.on_done)
+
+        self.assertEqual(self.results[-1], ((53.5, 27.5), ""))
+        self.assertEqual(gps.starts, 0)
+
+    def test_locate_gps_ignores_chosen_place(self):
+        preferences.save_last_place(53.5, 27.5, "Минск", source="search")
+        gps = FakeGps()
+        with (
+            mock.patch.object(location, "get_gps", return_value=gps),
+            mock.patch.object(location, "_missing_permissions", return_value=[]),
+        ):
+            location.locate_gps(self.on_done)
+
+        self.assertEqual(gps.starts, 1)
 
     def test_denied_permission_reports_reason(self):
         gps = FakeGps()

@@ -1,19 +1,23 @@
 # screens/weather.py
 import threading
 from datetime import datetime
+from functools import partial
 
 from kivy.clock import Clock
-from kivy.properties import ListProperty, NumericProperty, StringProperty
+from kivy.metrics import dp
+from kivy.properties import BooleanProperty, ListProperty, NumericProperty, StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 
-from ui.components import DayTab
+from ui.components import DayTab, SeaButton
 from utils import location
 from utils import preferences
 from utils import units as unit_utils
 from utils.weather_api import (
     current_weather,
     forecast as fetch_forecast,
+    geocode,
+    place_options,
     weather_configured,
 )
 
@@ -27,12 +31,15 @@ class WeatherScreen(Screen):
     graph_values = ListProperty([])
     graph_title = StringProperty("Температура")
     selected_index = NumericProperty(0)
+    search_open = BooleanProperty(False)
+    query_text = StringProperty("")
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.current_data = {}
         self.forecast_data = {}
         self.days = []
+        self._chosen_name = ""
 
     def on_pre_enter(self, *args):
         self.refresh()
@@ -49,12 +56,89 @@ class WeatherScreen(Screen):
         location.locate(self._on_place)
 
     def _on_place(self, place, note=""):
+        self._chosen_name = (
+            preferences.last_place_name()
+            if preferences.last_place_source() == "search"
+            else ""
+        )
         if place is None:
-            self._show_message("Место не определено", note)
+            self._show_message(
+                "Место не определено",
+                f"{note}. Нажмите значок справа вверху и выберите место.",
+            )
             return
         if note:
             toast(note)
         self._load(*place)
+
+    # ------------------------------------------------------------------
+    # Выбор места поиском
+    # ------------------------------------------------------------------
+    def toggle_search(self):
+        self.search_open = not self.search_open
+
+    def search_current(self):
+        self.search(self.query_text)
+
+    def search(self, query: str) -> None:
+        query = (query or "").strip()
+        if len(query) < 2:
+            toast("Введите не меньше двух букв")
+            return
+        self.ids.results_hint.text = "Ищем…"
+        self.ids.results.clear_widgets()
+        threading.Thread(
+            target=self._fetch_places,
+            args=(query,),
+            daemon=True,
+        ).start()
+
+    def _fetch_places(self, query: str) -> None:
+        error = ""
+        options: list[dict] = []
+        try:
+            options = place_options(geocode(query))
+        except Exception as exc:
+            error = str(exc)
+        Clock.schedule_once(lambda dt: self._show_places(options, error))
+
+    def _show_places(self, options: list[dict], error: str) -> None:
+        container = self.ids.results
+        container.clear_widgets()
+        if error:
+            self.ids.results_hint.text = f"Поиск недоступен: {error}"
+            return
+        if not options:
+            self.ids.results_hint.text = "Ничего не найдено. Уточните название."
+            return
+        self.ids.results_hint.text = "Выберите место:"
+        for option in options:
+            text = option["name"]
+            if option["region"]:
+                text = f"{text} · {option['region']}"
+            container.add_widget(
+                SeaButton(
+                    text=text,
+                    filled=False,
+                    height=dp(46),
+                    action=partial(self.choose_place, option),
+                )
+            )
+
+    def choose_place(self, option: dict) -> None:
+        preferences.save_last_place(
+            option["lat"], option["lon"], option["name"], source="search"
+        )
+        self._chosen_name = option["name"]
+        self.search_open = False
+        self.ids.results.clear_widgets()
+        self.ids.results_hint.text = ""
+        self._load(option["lat"], option["lon"])
+
+    def use_gps(self):
+        self.search_open = False
+        self._show_message("Определяем местоположение…", "")
+        location.locate_gps(self._on_place)
 
     # ------------------------------------------------------------------
     # Загрузка
@@ -248,7 +332,7 @@ class WeatherScreen(Screen):
 
     def _render_summary(self, summary: dict):
         values = self._units()
-        self.ids.city.text = summary["city"] or "—"
+        self.ids.city.text = self._chosen_name or summary["city"] or "—"
         self.ids.temp.text = unit_utils.format_temperature_short(
             summary["temp"], values["temperature"]
         )

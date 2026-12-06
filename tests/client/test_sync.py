@@ -148,6 +148,47 @@ class SyncTestCase(unittest.TestCase):
         self.assertEqual(preferences.backend_url(), "http://example.test:8000")
         self.assertEqual(db.pending_notes()[0]["client_id"], note_id)
 
+    def test_deleted_note_is_hidden_then_removed_after_sync(self):
+        client_id = db.add_note(date="2026-12-04", time="09:00", location="Сенеж")
+        db.mark_synced([client_id])
+        preferences.save_backend("http://example.test:8000")
+
+        db.delete_note(client_id)
+        self.assertEqual(db.get_note_by_date("2026-12-04"), [])
+        self.assertEqual(db.recent_notes(), [])
+        self.assertEqual(db.note_count(), 0)
+        self.assertEqual(db.locations(), [])
+
+        sent = {}
+
+        def fake_sync(notes):
+            sent["notes"] = notes
+            return {"accepted": [note["client_id"] for note in notes], "notes": []}
+
+        with mock.patch.object(sync.api, "sync_notes", side_effect=fake_sync):
+            sync.sync_notes()
+
+        self.assertTrue(sent["notes"][0]["deleted"])
+        self.assertEqual(db.pending_notes(), [])
+        self.assertEqual(db.note_count(), 0)
+
+    def test_server_tombstone_removes_local_note(self):
+        client_id = db.add_note(date="2026-12-05", time="10:00")
+        db.mark_synced([client_id])
+        preferences.save_backend("http://example.test:8000")
+
+        with mock.patch.object(
+            sync.api,
+            "sync_notes",
+            return_value={
+                "accepted": [],
+                "notes": [{"client_id": client_id, "date": "2026-12-05", "deleted": True}],
+            },
+        ):
+            sync.sync_notes()
+
+        self.assertEqual(db.get_note_by_date("2026-12-05"), [])
+
     def test_local_note_is_pending_and_has_client_id(self):
         client_id = db.add_note(date="2026-12-03", time="06:00")
         self.assertTrue(client_id)

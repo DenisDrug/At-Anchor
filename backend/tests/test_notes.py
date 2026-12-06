@@ -98,3 +98,17 @@ def test_sync_accepts_notes_and_returns_all(client: TestClient, note_payload: di
 def test_note_endpoints_require_a_session(client: TestClient) -> None:
     client.headers.pop("Authorization")
     assert client.get("/api/v1/notes").status_code == 401
+
+
+def test_deleted_note_is_hidden_and_sent_back_as_tombstone(
+    client: TestClient, note_payload: dict
+) -> None:
+    assert client.post("/api/v1/notes", json=note_payload).status_code == 201
+
+    response = client.post(
+        "/api/v1/notes/sync", json={"notes": [{**note_payload, "deleted": True}]}
+    )
+    assert response.status_code == 200
+    assert client.get("/api/v1/notes").json() == []
+    assert client.get(f"/api/v1/notes/{note_payload['client_id']}").status_code == 404
+    assert [note["deleted"] for note in response.json()["notes"]] == [True]

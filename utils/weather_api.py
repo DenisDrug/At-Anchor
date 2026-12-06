@@ -29,6 +29,7 @@ APP_KEY_FILENAME = "owm_key.txt"
 HOME_KEY_FILENAME = ".owm_key"
 OWM_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
 OWM_FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
+OWM_GEO_URL = "https://api.openweathermap.org/geo/1.0/direct"
 
 
 def _app_key_path() -> Path | None:
@@ -258,3 +259,52 @@ def weather_by_city_id(
     )
     response.raise_for_status()
     return response.json()  # type: ignore[no-any-return]
+
+
+# ----------------------------------------------------------------------
+# Поиск населённого пункта
+# ----------------------------------------------------------------------
+def geocode(
+    query: str,
+    limit: int = 5,
+    api_key: str | None = None,
+    timeout: int = 5,
+) -> list:
+    """Сырой ответ геокодинга OpenWeatherMap (через backend, если он задан)."""
+    if api_key is None and preferences.backend_url():
+        return api.geocode(query, limit=limit)
+
+    key = _require_key(api_key)
+    response = requests.get(
+        OWM_GEO_URL,
+        params={"q": query, "limit": limit, "appid": key},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return response.json()  # type: ignore[no-any-return]
+
+
+def place_options(items) -> list[dict]:
+    """Короткие варианты для выбора: название, координаты и регион."""
+    options: list[dict] = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            lat, lon = float(item["lat"]), float(item["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        local = item.get("local_names") if isinstance(item.get("local_names"), dict) else {}
+        name = str(local.get("ru") or item.get("name") or "").strip()
+        if not name:
+            continue
+        region = ", ".join(
+            part
+            for part in (
+                str(item.get("state") or "").strip(),
+                str(item.get("country") or "").strip(),
+            )
+            if part
+        )
+        options.append({"name": name, "lat": lat, "lon": lon, "region": region})
+    return options

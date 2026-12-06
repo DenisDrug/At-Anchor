@@ -132,5 +132,38 @@ class WeatherProxyTestCase(unittest.TestCase):
         self.assertIn("not configured", str(raised.exception))
 
 
+class PlaceOptionsTestCase(unittest.TestCase):
+    def test_prefers_russian_name_and_keeps_region(self):
+        options = weather.place_options(
+            [
+                {
+                    "name": "Lida",
+                    "local_names": {"ru": "Лида"},
+                    "lat": 53.89,
+                    "lon": 25.3,
+                    "state": "Гродненская область",
+                    "country": "BY",
+                },
+                {"name": "Broken", "lat": "x", "lon": 1},
+                "not a dict",
+            ]
+        )
+
+        self.assertEqual(
+            options,
+            [
+                {
+                    "name": "Лида",
+                    "lat": 53.89,
+                    "lon": 25.3,
+                    "region": "Гродненская область, BY",
+                }
+            ],
+        )
+
+    def test_non_list_response_gives_no_options(self):
+        self.assertEqual(weather.place_options({"detail": "error"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

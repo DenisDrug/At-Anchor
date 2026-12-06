@@ -28,6 +28,7 @@ app = FastAPI(title="At Anchor API", version="0.1.0")
 
 OWM_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
 OWM_FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
+OWM_GEO_URL = "https://api.openweathermap.org/geo/1.0/direct"
 SESSION_LIFETIME = timedelta(days=30)
 
 
@@ -163,7 +164,7 @@ def health(session: SessionDep) -> dict[str, str]:
     return {"status": "ok"}
 
 
-def _owm_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
+def _owm_json(url: str, params: dict[str, Any]) -> Any:
     """Запрос к OpenWeatherMap; ключ добавляется только на сервере."""
     key = settings.owm_api_key.strip()
     if not key:
@@ -192,12 +193,21 @@ def _owm_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Weather service returned invalid JSON",
         ) from exc
-    if not isinstance(data, dict):
+    if not isinstance(data, dict | list):
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Weather service returned invalid data",
         )
     return data
+
+
+@router.get("/geocode")
+def geocode(
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    limit: Annotated[int, Query(ge=1, le=10)] = 5,
+) -> Any:
+    """Поиск населённых пунктов для выбора места погоды; ключ остаётся на сервере."""
+    return _owm_json(OWM_GEO_URL, {"q": q.strip(), "limit": limit})
 
 
 @router.get("/weather")
@@ -288,7 +298,11 @@ def list_notes(
     user: Annotated[User, Depends(current_user)],
     date: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None,
 ) -> list[NoteOut]:
-    query = select(Note).where(Note.user_id == user.id).order_by(Note.date, Note.time, Note.id)
+    query = (
+        select(Note)
+        .where(Note.user_id == user.id, Note.deleted.is_(False))
+        .order_by(Note.date, Note.time, Note.id)
+    )
     if date is not None:
         query = query.where(Note.date == date)
     return [_serialize(note) for note in session.scalars(query).all()]
@@ -298,7 +312,11 @@ def list_notes(
 def get_note(
     client_id: str, session: SessionDep, user: Annotated[User, Depends(current_user)]
 ) -> NoteOut:
-    note = session.scalar(select(Note).where(Note.client_id == client_id, Note.user_id == user.id))
+    note = session.scalar(
+        select(Note).where(
+            Note.client_id == client_id, Note.user_id == user.id, Note.deleted.is_(False)
+        )
+    )
     if note is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
     return _serialize(note)

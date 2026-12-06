@@ -179,14 +179,6 @@
                 text: 'ДНЕВНИК'
 
             NavItem:
-                icon: 'plus-circle'
-                text: 'Добавить улов'
-                screen: 'add'
-                active: scr_mngr.current == 'add'
-                locked: root.guest
-                on_release: root.guest_blocked() if self.locked else root.go('add')
-
-            NavItem:
                 icon: 'fish'
                 text: 'Уловы'
                 screen: 'archive'
