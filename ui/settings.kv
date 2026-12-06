@@ -141,25 +141,26 @@
 
                         SeaButton:
                             text: 'Выбрать фото'
-                            icon: 'camera'
                             action: root.choose_avatar
-                            size_hint_x: .38
+                            size_hint_x: 1
+                            spacing: 0
+                            padding: dp(6), 0
 
                         SeaButton:
                             text: 'Удалить'
-                            icon: 'trash-can-outline'
                             filled: False
                             action: root.clear_avatar
-                            size_hint_x: .30
-                            padding: dp(8), 0
+                            size_hint_x: 1
+                            spacing: 0
+                            padding: dp(6), 0
 
                         SeaButton:
                             text: 'Выйти'
-                            icon: 'logout'
                             filled: False
                             action: root.logout
-                            size_hint_x: .32
-                            padding: dp(8), 0
+                            size_hint_x: 1
+                            spacing: 0
+                            padding: dp(6), 0
 
                 Widget:
                     size_hint_y: None

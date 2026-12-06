@@ -159,6 +159,47 @@ def save_notifications(values: dict) -> None:
     _save_client_settings(settings)
 
 
+def last_place() -> tuple[float, float] | None:
+    """Последнее известное место (lat, lon) из приватного client.json."""
+    place = _client_settings().get("place")
+    if not isinstance(place, dict):
+        return None
+    try:
+        lat, lon = float(place["lat"]), float(place["lon"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if -90 <= lat <= 90 and -180 <= lon <= 180:
+        return lat, lon
+    return None
+
+
+def save_last_place(lat: float, lon: float) -> None:
+    settings = _client_settings()
+    settings["place"] = {"lat": float(lat), "lon": float(lon)}
+    _save_client_settings(settings)
+
+
+def last_place_name() -> str:
+    """Название ближайшего населённого пункта для последнего места."""
+    place = _client_settings().get("place")
+    if not isinstance(place, dict):
+        return ""
+    return str(place.get("name", "") or "")
+
+
+def save_place_name(lat: float, lon: float, name: str) -> None:
+    """Сохраняет название, только если координаты всё ещё последние."""
+    settings = _client_settings()
+    place = settings.get("place")
+    if not isinstance(place, dict) or (
+        place.get("lat"),
+        place.get("lon"),
+    ) != (float(lat), float(lon)):
+        return
+    place["name"] = str(name).strip()
+    _save_client_settings(settings)
+
+
 def last_reminder() -> str:
     return str(_client_settings().get("last_reminder", "") or "")
 

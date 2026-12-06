@@ -21,6 +21,7 @@ from kivymd.app import MDApp  # noqa: E402
 
 import utils.db as db  # noqa: E402
 import utils.preferences as preferences  # noqa: E402
+import utils.location as location  # noqa: E402
 from utils.theme import palette  # noqa: E402
 from ui.components import GuestAccountButton  # noqa: E402
 
@@ -30,6 +31,8 @@ locations_screen = importlib.import_module("screens.locations")
 settings_screen = importlib.import_module("screens.settings")
 units_screen = importlib.import_module("screens.units")
 notifications_screen = importlib.import_module("screens.notifications")
+sun_moon_screen = importlib.import_module("screens.sun_moon")
+weather_screen = importlib.import_module("screens.weather")
 
 KV_FILES = (
     "ui/components.kv",
@@ -95,6 +98,8 @@ class ScreenTestCase(unittest.TestCase):
             settings_screen,
             units_screen,
             notifications_screen,
+            sun_moon_screen,
+            weather_screen,
         ):
             patcher = mock.patch.object(module, "toast")
             patcher.start()
@@ -331,6 +336,64 @@ class ScreenTestCase(unittest.TestCase):
         ) as save:
             settings.on_pre_enter()
         save.assert_not_called()
+
+    def test_sun_moon_uses_last_known_place(self):
+        preferences.save_last_place(53.5, 27.5)
+        sun = self.screens.get_screen("sun_moon")
+
+        with (
+            mock.patch.object(location, "locate") as locate,
+            mock.patch.object(location, "resolve_name") as resolve,
+        ):
+            sun.on_pre_enter()
+
+        self.assertEqual(sun.city, "53,50; 27,50")
+        locate.assert_called_once()
+        resolve.assert_called_once()
+
+    def test_sun_moon_shows_city_name_for_saved_place(self):
+        preferences.save_last_place(53.5, 27.5)
+        preferences.save_place_name(53.5, 27.5, "Лида")
+        sun = self.screens.get_screen("sun_moon")
+
+        with (
+            mock.patch.object(location, "locate"),
+            mock.patch.object(location, "resolve_name") as resolve,
+        ):
+            sun.on_pre_enter()
+
+        self.assertEqual(sun.city, "Лида")
+        resolve.assert_not_called()
+
+    def test_sun_moon_applies_name_only_for_current_place(self):
+        preferences.save_last_place(53.5, 27.5)
+        sun = self.screens.get_screen("sun_moon")
+        with (
+            mock.patch.object(location, "locate"),
+            mock.patch.object(location, "resolve_name"),
+        ):
+            sun.on_pre_enter()
+
+        sun._on_name((1.0, 2.0), "Минск")
+        self.assertEqual(sun.city, "53,50; 27,50")
+
+        sun._on_name((53.5, 27.5), "Лида")
+        self.assertEqual(sun.city, "Лида")
+
+    def test_sun_moon_reports_missing_place(self):
+        sun = self.screens.get_screen("sun_moon")
+
+        sun._on_place(None, "GPS доступен только на телефоне")
+
+        self.assertEqual(sun.city, "Место не определено")
+
+    def test_weather_reports_missing_place(self):
+        weather = self.screens.get_screen("weather")
+
+        weather._on_place(None, "Нет доступа к геолокации")
+
+        self.assertEqual(weather.ids.city.text, "Место не определено")
+        self.assertEqual(weather.ids.desc.text, "Нет доступа к геолокации")
 
     def test_settings_saves_and_clears_avatar(self):
         source = Path(self.tmp.name) / "avatar.png"

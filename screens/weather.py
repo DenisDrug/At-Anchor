@@ -7,24 +7,15 @@ from kivy.properties import ListProperty, NumericProperty, StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
 
-# --------------------------------------------------------------------
-# GPS доступен только на мобильных платформах; на десктопе — fallback.
-# --------------------------------------------------------------------
 from ui.components import DayTab
+from utils import location
 from utils import preferences
 from utils import units as unit_utils
-from utils.gps import get_gps
 from utils.weather_api import (
     current_weather,
     forecast as fetch_forecast,
     weather_configured,
 )
-
-plyer_gps = get_gps()
-
-# ― Fallback-координаты (Солигорск). Меняйте при желании.
-FALLBACK_LAT = 53.9145278
-FALLBACK_LON = 25.2305
 
 _WEEKDAYS = ("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")
 _COMPASS = ("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
@@ -54,34 +45,16 @@ class WeatherScreen(Screen):
             )
             return
 
-        if plyer_gps:
-            try:
-                self._show_message("Определяем местоположение…", "")
-                plyer_gps.configure(
-                    on_location=self._on_location,
-                    on_status=lambda *a: None,
-                )
-                plyer_gps.start(minTime=1000, minDistance=0)
-                return
-            except Exception:
-                pass
+        self._show_message("Определяем местоположение…", "")
+        location.locate(self._on_place)
 
-        self._load(FALLBACK_LAT, FALLBACK_LON)
-
-    def _on_location(self, **loc):
-        lat, lon = loc.get("lat"), loc.get("lon")
-
-        if plyer_gps:
-            try:
-                plyer_gps.stop()
-            except Exception:
-                pass
-
-        if lat is None or lon is None:
-            toast("Координаты не получены, используем fallback")
-            self._load(FALLBACK_LAT, FALLBACK_LON)
-        else:
-            self._load(lat, lon)
+    def _on_place(self, place, note=""):
+        if place is None:
+            self._show_message("Место не определено", note)
+            return
+        if note:
+            toast(note)
+        self._load(*place)
 
     # ------------------------------------------------------------------
     # Загрузка
