@@ -1,9 +1,10 @@
 """Текущее место пользователя для погоды и «Солнце и луна».
 
-На телефоне место берётся из GPS после запроса разрешения Android. Если GPS
-не дал точку за GPS_TIMEOUT секунд или выключен, используется последнее
-сохранённое место. На десктопе GPS недоступен: берём сохранённое место или
-резервные координаты.
+На телефоне место берётся из GPS после запроса разрешения Android. Ожидание
+разрешения и GPS-фикса ограничено по времени: если ни одно из них не
+завершилось, используется последнее сохранённое место. На десктопе GPS
+недоступен: берём сохранённое место или резервные координаты.
+Шаги пишутся в лог Kivy с префиксом «Location:».
 """
 
 from __future__ import annotations
@@ -12,13 +13,16 @@ import threading
 from typing import Callable
 
 from kivy.clock import Clock
+from kivy.logger import Logger
 from kivy.utils import platform
 
 from utils import preferences
 from utils.gps import get_gps
 from utils.weather_api import current_weather
 
+PERMISSION_TIMEOUT = 60.0
 GPS_TIMEOUT = 20.0
+POLL_INTERVAL = 0.5
 DESKTOP_FALLBACK = (53.9145278, 25.2305)
 _LOCATION_PERMISSIONS = ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION")
 
@@ -27,6 +31,7 @@ NameCallback = Callable[[tuple[float, float], str], None]
 
 _session = 0
 _timer = None
+_poll = None
 _gps = None
 
 
@@ -45,21 +50,36 @@ def locate(on_done: PlaceCallback) -> None:
     try:
         missing = _missing_permissions()
     except Exception as exc:
+        Logger.exception("Location: permission check failed")
         _fail(f"Нет доступа к геолокации: {exc}", on_done)
         return
 
-    if missing:
-        _request_permissions(session, gps, missing, on_done)
-    else:
+    if not missing:
         _start(session, gps, on_done)
+        return
+
+    Logger.info(f"Location: requesting permissions {missing}")
+    _arm_timer(
+        session,
+        PERMISSION_TIMEOUT,
+        lambda: _timed_out(session, on_done, "Разрешение на геолокацию не получено"),
+    )
+    try:
+        _request_permissions(session, gps, missing, on_done)
+    except Exception as exc:
+        Logger.exception("Location: permission request failed")
+        _fail(f"Не удалось запросить разрешение: {exc}", on_done)
+        return
+    _schedule_poll(session, gps, on_done)
 
 
 def _shutdown() -> None:
-    global _session, _timer, _gps
+    global _session, _timer, _poll, _gps
     _session += 1
     if _timer is not None:
         _timer.cancel()
         _timer = None
+    _cancel_poll()
     if _gps is not None:
         try:
             _gps.stop()
@@ -69,6 +89,8 @@ def _shutdown() -> None:
 
 
 def _fail(reason: str, on_done: PlaceCallback) -> None:
+    _shutdown()
+    Logger.info(f"Location: failed: {reason}")
     saved = preferences.last_place()
     if saved is not None:
         on_done(saved, f"{reason}: показано последнее известное место")
@@ -76,6 +98,22 @@ def _fail(reason: str, on_done: PlaceCallback) -> None:
         on_done(None, reason)
     else:
         on_done(DESKTOP_FALLBACK, f"{reason}: показаны резервные координаты")
+
+
+def _arm_timer(session: int, seconds: float, callback: Callable[[], None]) -> None:
+    global _timer
+    if session != _session:
+        return
+    if _timer is not None:
+        _timer.cancel()
+    _timer = Clock.schedule_once(lambda _dt: callback(), seconds)
+
+
+def _cancel_poll() -> None:
+    global _poll
+    if _poll is not None:
+        _poll.cancel()
+        _poll = None
 
 
 def _missing_permissions() -> list[str]:
@@ -101,28 +139,65 @@ def _request_permissions(session: int, gps, missing: list[str], on_done: PlaceCa
     request_permissions(names, answered)
 
 
-def _permissions_answered(session: int, gps, grants, on_done: PlaceCallback) -> None:
+def _schedule_poll(session: int, gps, on_done: PlaceCallback) -> None:
+    """Проверяет разрешение опросом: callback p4a может не прийти."""
+    global _poll
     if session != _session:
         return
+    _cancel_poll()
+    _poll = Clock.schedule_interval(
+        lambda _dt: _check_permissions(session, gps, on_done), POLL_INTERVAL
+    )
+
+
+def _check_permissions(session: int, gps, on_done: PlaceCallback) -> bool:
+    if session != _session:
+        return False
+    try:
+        missing = _missing_permissions()
+    except Exception:
+        Logger.exception("Location: permission poll failed")
+        return True
+    if missing:
+        return True
+    Logger.info("Location: permissions granted (poll)")
+    _begin(session, gps, on_done)
+    return False
+
+
+def _permissions_answered(session: int, gps, grants, on_done: PlaceCallback) -> None:
+    if session != _session or not grants:
+        return
+    Logger.info(f"Location: permission answer {grants}")
     if all(grants):
-        _start(session, gps, on_done)
+        _begin(session, gps, on_done)
     else:
         _fail("Нет доступа к геолокации: разрешите её в настройках телефона", on_done)
 
 
+def _begin(session: int, gps, on_done: PlaceCallback) -> None:
+    """Запускает GPS один раз, даже если callback и опрос сработали оба."""
+    if session != _session or _gps is not None:
+        return
+    _start(session, gps, on_done)
+
+
 def _start(session: int, gps, on_done: PlaceCallback) -> None:
-    global _gps, _timer
+    global _gps
+    _cancel_poll()
+    _gps = gps
+    Logger.info("Location: GPS start")
     try:
         gps.configure(
             on_location=lambda **loc: _deliver(_on_fix, session, on_done, loc),
             on_status=lambda stype, _status: _deliver(_on_status, session, on_done, stype),
         )
-        _gps = gps
         gps.start(minTime=1000, minDistance=0)
     except Exception as exc:
+        Logger.exception("Location: GPS start failed")
         _fail(f"GPS недоступен: {exc}", on_done)
         return
-    _timer = Clock.schedule_once(lambda _dt: _timed_out(session, on_done), GPS_TIMEOUT)
+    _arm_timer(session, GPS_TIMEOUT, lambda: _timed_out(session, on_done))
 
 
 def _on_fix(session: int, on_done: PlaceCallback, location: dict) -> None:
@@ -133,21 +208,20 @@ def _on_fix(session: int, on_done: PlaceCallback, location: dict) -> None:
         return
     _shutdown()
     place = (float(lat), float(lon))
+    Logger.info(f"Location: fix {place}")
     preferences.save_last_place(*place)
     on_done(place, "")
 
 
 def _on_status(session: int, on_done: PlaceCallback, stype: str) -> None:
     if session == _session and stype == "provider-disabled":
-        _shutdown()
         _fail("Геолокация выключена в настройках телефона", on_done)
 
 
-def _timed_out(session: int, on_done: PlaceCallback) -> None:
+def _timed_out(session: int, on_done: PlaceCallback, reason: str = "GPS не определил место") -> None:
     if session != _session:
         return
-    _shutdown()
-    _fail("GPS не определил место", on_done)
+    _fail(reason, on_done)
 
 
 def resolve_name(place: tuple[float, float], on_done: NameCallback) -> None:

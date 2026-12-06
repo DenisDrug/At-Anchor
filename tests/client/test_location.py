@@ -19,15 +19,19 @@ import utils.preferences as preferences  # noqa: E402
 
 class FakeGps:
     def __init__(self):
-        self.started = False
+        self.starts = 0
         self.stopped = False
+
+    @property
+    def started(self):
+        return self.starts > 0
 
     def configure(self, on_location, on_status):
         self.on_location = on_location
         self.on_status = on_status
 
     def start(self, minTime, minDistance):
-        self.started = True
+        self.starts += 1
 
     def stop(self):
         self.stopped = True
@@ -37,13 +41,14 @@ class LocationTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        self.schedule_once = mock.Mock(return_value=mock.Mock())
+        self.schedule_interval = mock.Mock(return_value=mock.Mock())
         for patcher in (
             mock.patch.object(
                 preferences, "user_data_dir", return_value=Path(self.tmp.name)
             ),
-            mock.patch.object(
-                location.Clock, "schedule_once", return_value=mock.Mock()
-            ),
+            mock.patch.object(location.Clock, "schedule_once", self.schedule_once),
+            mock.patch.object(location.Clock, "schedule_interval", self.schedule_interval),
             mock.patch.object(
                 location, "_deliver", side_effect=lambda func, *args: func(*args)
             ),
@@ -113,6 +118,55 @@ class LocationTestCase(unittest.TestCase):
 
         request.assert_called_once()
         self.assertFalse(gps.started)
+
+    def test_permission_wait_has_deadline(self):
+        gps = FakeGps()
+        with (
+            mock.patch.object(location, "get_gps", return_value=gps),
+            mock.patch.object(
+                location, "_missing_permissions", return_value=["ACCESS_FINE_LOCATION"]
+            ),
+            mock.patch.object(location, "_request_permissions"),
+        ):
+            location.locate(self.on_done)
+
+        self.schedule_once.assert_any_call(mock.ANY, location.PERMISSION_TIMEOUT)
+        self.assertFalse(gps.started)
+
+    def test_poll_starts_gps_when_permission_is_granted_without_callback(self):
+        gps = FakeGps()
+        with (
+            mock.patch.object(location, "get_gps", return_value=gps),
+            mock.patch.object(
+                location, "_missing_permissions", return_value=["ACCESS_FINE_LOCATION"]
+            ),
+            mock.patch.object(location, "_request_permissions"),
+        ):
+            location.locate(self.on_done)
+
+        with mock.patch.object(location, "_missing_permissions", return_value=[]):
+            keep_polling = location._check_permissions(location._session, gps, self.on_done)
+
+        self.assertTrue(gps.started)
+        self.assertFalse(keep_polling)
+
+    def test_gps_starts_once_when_callback_and_poll_both_fire(self):
+        gps = FakeGps()
+        with (
+            mock.patch.object(location, "get_gps", return_value=gps),
+            mock.patch.object(
+                location, "_missing_permissions", return_value=["ACCESS_FINE_LOCATION"]
+            ),
+            mock.patch.object(location, "_request_permissions"),
+        ):
+            location.locate(self.on_done)
+        session = location._session
+
+        location._permissions_answered(session, gps, [True], self.on_done)
+        with mock.patch.object(location, "_missing_permissions", return_value=[]):
+            location._check_permissions(session, gps, self.on_done)
+
+        self.assertEqual(gps.starts, 1)
 
     def test_fix_is_saved_and_reported(self):
         gps = FakeGps()

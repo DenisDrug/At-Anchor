@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from kivy.app import App  # noqa: E402
+from kivy.clock import Clock  # noqa: E402
 from kivy.lang import Builder  # noqa: E402
 from kivymd.app import MDApp  # noqa: E402
 
@@ -308,6 +309,31 @@ class ScreenTestCase(unittest.TestCase):
             button.trigger_action(duration=0)
             self.assertEqual(self.screens.current, "login")
             self.assertIsNotNone(button.action)
+
+    def test_logged_in_settings_menu_button_is_not_covered(self):
+        self.root.size = (360, 740)
+        settings = self.screens.get_screen("settings")
+        with mock.patch(
+            "utils.accounts.current_user",
+            return_value={"name": "Denis", "email": "denis@example.com"},
+        ):
+            self.screens.current = "settings"
+        self.assertFalse(settings.guest)
+        for _ in range(3):
+            Clock.tick()
+
+        burger = next(
+            widget
+            for widget in settings.walk()
+            if type(widget).__name__ == "MDIconButton" and widget.icon == "menu"
+        )
+        x, y = burger.to_window(*burger.center)
+        blockers = [
+            widget
+            for widget in self.root.walk(restrict=False)
+            if widget.disabled and widget.collide_point(x, y)
+        ]
+        self.assertEqual(blockers, [])
 
     def test_units_screen_changes_preference(self):
         units = self.screens.get_screen("units")
