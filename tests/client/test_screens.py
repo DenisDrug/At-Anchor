@@ -138,7 +138,7 @@ class ScreenTestCase(unittest.TestCase):
         drawer = self.root.ids.nav_drawer
         with mock.patch.object(drawer, "set_state") as set_state:
             self.root.toggle_nav_drawer()
-        set_state.assert_called_once_with("toggle")
+        set_state.assert_called_once_with("toggle", animation=False)
 
     def test_add_note_saves_catch_and_starts_auto_sync(self):
         add = self.screens.get_screen("add")
