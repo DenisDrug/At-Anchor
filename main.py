@@ -75,6 +75,17 @@ class RootLayout(MDNavigationLayout):
         self.account_name = str(user["name"]) if user else ""
         self.account_email = str(user["email"]) if user else ""
 
+    def open_start_view(self) -> None:
+        """При запуске открываем рабочий экран и боковое меню, а не форму улова."""
+        manager = self.ids.scr_mngr
+        previous_transition = manager.transition
+        try:
+            manager.transition = NoTransition()
+            manager.current = "weather" if self.guest else "archive"
+        finally:
+            manager.transition = previous_transition
+        self.ids.nav_drawer.set_state("open", animation=False)
+
     def toggle_nav_drawer(self) -> None:
         # KivyMD swallows child taps while the drawer is opening. Open it
         # synchronously so its buttons work on the first tap.
@@ -181,6 +192,7 @@ class FishingDiaryApp(MDApp):
         Window.clearcolor = palette.bg
 
     def on_start(self):
+        self.root.open_start_view()
         Clock.schedule_once(self._check_reminders, 5)
         Clock.schedule_interval(self._check_reminders, 60)
 

@@ -227,8 +227,15 @@
                         subtitle: 'На Якоре · дневник рыбалки'
                         on_release: app.root.show_about()
 
+                    SettingRow:
+                        icon: 'cloud-download-outline'
+                        title: 'Проверить обновление'
+                        subtitle: 'Версия ' + root.version_summary
+                        show_chevron: False
+                        on_release: root.check_update()
+
                 Label:
-                    text: 'Версия 1.0.0 · офлайн-дневник'
+                    text: 'Версия ' + root.version_summary + ' · офлайн-дневник'
                     font_name: 'Manrope'
                     font_size: sp(11)
                     color: app.palette.muted

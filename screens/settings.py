@@ -6,21 +6,27 @@ backend — из окружения или приватного конфигур
 """
 
 import shutil
+import threading
 from pathlib import Path
 
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.logger import Logger
 from kivy.properties import BooleanProperty, StringProperty
 from kivy.uix.screenmanager import Screen
 from kivymd.toast import toast
+from kivymd.uix.button import MDFlatButton
+from kivymd.uix.dialog import MDDialog
 from plyer import filechooser
 
 from utils import accounts
 from utils import preferences
 from utils import units as unit_utils
+from utils import updater
 from utils.sync_runner import sync_async
 from utils.theme import palette
+from utils.version import VERSION_NAME
 
 _AVATAR_SUFFIXES = {".png", ".jpg", ".jpeg"}
 
@@ -32,6 +38,7 @@ class SettingsScreen(Screen):
     guest = BooleanProperty(True)
     account_name = StringProperty("")
     account_email = StringProperty("")
+    version_summary = StringProperty(VERSION_NAME)
     _updating_theme = False
 
     def on_pre_enter(self, *args):
@@ -114,6 +121,60 @@ class SettingsScreen(Screen):
         pushed = int((result or {}).get("pushed") or 0)
         pulled = int((result or {}).get("pulled") or 0)
         toast(f"Готово: отправлено {pushed}, получено {pulled}")
+
+    # ------------------------------------------------------------------
+    # Обновление приложения
+    # ------------------------------------------------------------------
+    def check_update(self):
+        toast("Проверяем обновление…")
+        threading.Thread(target=self._check_update_worker, daemon=True).start()
+
+    def _check_update_worker(self):
+        info = None
+        error = ""
+        try:
+            info = updater.check_update()
+        except Exception as exc:
+            error = str(exc)
+        Clock.schedule_once(lambda dt: self._update_checked(info, error))
+
+    def _update_checked(self, info, error):
+        if error:
+            toast(f"Не удалось проверить обновление: {error}")
+            return
+        if info is None:
+            toast("Установлена последняя версия")
+            return
+        dialog = MDDialog(
+            title=f"Доступна версия {info.version_name or info.version_code}",
+            text=info.notes or "Скачать и установить новую версию?",
+            buttons=[
+                MDFlatButton(
+                    text="Позже",
+                    on_release=lambda *_args: dialog.dismiss(),
+                ),
+                MDFlatButton(
+                    text="Установить",
+                    on_release=lambda *_args: self._install_update(info, dialog),
+                ),
+            ],
+        )
+        dialog.open()
+
+    def _install_update(self, info, dialog):
+        dialog.dismiss()
+        try:
+            download_id = updater.start_download(info.apk_url)
+        except Exception as exc:
+            toast(str(exc))
+            return
+        toast("Скачиваем обновление…")
+        updater.wait_for_download(download_id, self._update_finished)
+
+    @staticmethod
+    def _update_finished(error):
+        if error:
+            toast(error)
 
     # ------------------------------------------------------------------
     # Оформление

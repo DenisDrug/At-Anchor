@@ -2,6 +2,11 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Подписать постоянным ключом и опубликовать GitHub Release для обновления в приложении"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -69,18 +76,92 @@ jobs:
       - name: Verify Java runtime
         run: java -version
 
+      - name: Prepare release signing key
+        if: inputs.publish
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] \
+             || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Задайте секреты ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD"
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          {
+            echo "P4A_RELEASE_KEYSTORE=$keystore"
+            echo "P4A_RELEASE_KEYALIAS=$ANDROID_KEY_ALIAS"
+            echo "P4A_RELEASE_KEYSTORE_PASSWD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "P4A_RELEASE_KEYALIAS_PASSWD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Set versionCode from run number
+        if: inputs.publish
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("buildozer.spec")
+          text = path.read_text(encoding="utf-8")
+          code = os.environ["GITHUB_RUN_NUMBER"]
+          text, count = re.subn(
+              r"^android\.numeric_version\s*=.*$",
+              f"android.numeric_version = {code}",
+              text,
+              flags=re.M,
+          )
+          if count != 1:
+              raise SystemExit("android.numeric_version not found in buildozer.spec")
+          path.write_text(text, encoding="utf-8")
+          PY
+
       - name: Clean stale Buildozer state
         run: rm -rf .buildozer bin
 
       - name: Build debug APK
+        if: ${{ !inputs.publish }}
         run: buildozer -v android debug
+
+      - name: Build signed release APK
+        if: inputs.publish
+        run: buildozer -v android release
 
       - name: Verify APK native libraries and KivyMD assets
         run: python .github/scripts/check_apk.py bin/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: at-anchor-debug-apk
+          name: at-anchor-${{ inputs.publish && 'release' || 'debug' }}-apk
           path: bin/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release for in-app update
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls bin/*.apk | grep -v -i unsigned | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "::error::Подписанный APK не найден в bin/"
+            exit 1
+          fi
+          apksigner=$(find "$HOME/.buildozer/android/platform/android-sdk/build-tools" -name apksigner -type f | sort | tail -n 1)
+          certs=$("$apksigner" verify --print-certs "$apk")
+          if echo "$certs" | grep -q "Android Debug"; then
+            echo "::error::APK подписан debug-ключом; релиз не публикуется"
+            exit 1
+          fi
+          version=$(sed -n 's/^version *= *//p' buildozer.spec | tr -d '[:space:]')
+          code="$GITHUB_RUN_NUMBER"
+          gh release create "v${version}-${code}" "$apk" \
+            --target "$GITHUB_SHA" \
+            --title "На Якоре ${version} (${code})" \
+            --notes "Сборка ${code} из коммита ${GITHUB_SHA:0:7}. Обновить можно из приложения: Настройки → Проверить обновление."

@@ -146,6 +146,21 @@ class ScreenTestCase(unittest.TestCase):
             self.root.toggle_nav_drawer()
         set_state.assert_called_once_with("toggle", animation=False)
 
+    def test_start_view_opens_drawer_on_catches_not_add_form(self):
+        with mock.patch.object(location, "locate"):
+            with mock.patch("utils.accounts.current_user", return_value={"name": "Denis", "email": "d@x.ru"}):
+                self.root.refresh_account()
+                self.root.open_start_view()
+            self.assertEqual(self.screens.current, "archive")
+            self.assertEqual(self.root.ids.nav_drawer.state, "open")
+
+            self.root.ids.nav_drawer.set_state("close", animation=False)
+            with mock.patch("utils.accounts.current_user", return_value=None):
+                self.root.refresh_account()
+                self.root.open_start_view()
+            self.assertEqual(self.screens.current, "weather")
+        self.root.ids.nav_drawer.set_state("close", animation=False)
+
     def test_add_note_saves_catch_and_starts_auto_sync(self):
         add = self.screens.get_screen("add")
         add.ids.loc.text = "Сенеж"

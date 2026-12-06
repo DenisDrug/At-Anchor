@@ -8,8 +8,11 @@ package.name = app
 package.domain = com.atanchor
 # версионирование SemVer
 version = 1.0.0
-# versionCode для Android
+# versionCode для Android. Публикация релиза (CI) подставляет номер запуска,
+# чтобы код всегда рос; приложение сравнивает его с установленным.
 android.numeric_version = 1
+# Релизный артефакт — подписанный APK (по умолчанию buildozer собирает aab).
+android.release_artifact = apk
 
 # -------------------------------------------------------------------------
 # Исходники и ресурсы
@@ -37,7 +40,7 @@ fullscreen = 1
 
 # -------------------------------------------------------------------------
 # Android-настройки
-android.permissions = CAMERA, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, INTERNET
+android.permissions = CAMERA, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, INTERNET, REQUEST_INSTALL_PACKAGES
 
 # Android 7.0
 android.minapi = 24
